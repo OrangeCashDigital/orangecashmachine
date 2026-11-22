@@ -315,6 +315,7 @@ Estos principios están formalizados en
 | pandas → polars | **Completa** — pandas eliminado del repo (PR #19, 2026-08-23)           |
 | Tipado          | **`mypy --strict` sin errores** sobre el código de producción           |
 | Contratos       | **51 kept / 0 broken** (`import-linter`, 51 contratos BC-NN)            |
+| **Post-incidente** | **En estabilización (Fase 6)** — [auditoría 2026-11-21](docs/incidents/2026-11-21-audit.md) cerrada |
 
 **Hitos recientes:**
 
@@ -351,9 +352,10 @@ Estos principios están formalizados en
 
 | Recurso                                   | Qué encontrarás                                                        |
 |-------------------------------------------|------------------------------------------------------------------------|
+| [`docs/incidents/2026-11-21-audit.md`](docs/incidents/2026-11-21-audit.md) | **Post-mortem auditoría incidente 2026-11-21** |
 | [`docs/DOMAIN.md`](docs/DOMAIN.md)        | Guía por bounded context, deuda técnica, camino de evolución           |
 | [`docs/audits/AUDIT_OCM_auditoria-integral_2026-08-06.md`](docs/audits/AUDIT_OCM_auditoria-integral_2026-08-06.md) | Auditoría técnica integral (fotografía del estado en `dcd1741`, 2026-08-06) |
-| [`docs/PLAN-Maestro-Ingenieria.md`](docs/PLAN-Maestro-Ingenieria.md) | **SSOT de la evolución técnica**: fases F0–F5, reglas auto-defendibles, Production Gate, scorecard |
+| [`docs/PLAN-Maestro-Ingenieria.md`](docs/PLAN-Maestro-Ingenieria.md) | **SSOT de la evolución técnica**: fases F0–F6, reglas auto-defendibles, Production Gate, scorecard |
 | [`docs/plans/tracking.yaml`](docs/plans/tracking.yaml) | **Fuente operativa de estado y trazabilidad** del backlog (por máquina); el Plan Maestro es la especificación que lo gobierna |
 | [`docs/architecture/`](docs/architecture/) | Serie heredada 0000–0005 (principios, Kappa, Composition Root, Hydra) |
 | [`docs/architecture/decisions/`](docs/architecture/decisions/) | ADRs canónicos — fuente canónica de decisiones por BC (directorio `ADR-NNNN-*.md`; ver su contenido actual, no rangos fijos) |

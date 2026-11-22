@@ -291,12 +291,36 @@ escalabilidad (solo con evidencia).
 - **DOD:** una sola fuente de verdad de posiciones; traces end-to-end; schema evolution backward-probada; dedup con test de reintento; dominio 100 % puro.
 - **Criterio de salida:** Production Gate release PASS completo.
 
+### F6 — Estabilización Post-Incidente y Automatización de Recuperación (inmediato)
+
+- **Objetivo:** garantizar la resiliencia del sistema tras el incidente del 2026-11-21, automatizando la detección de causas raíz (huérfanos de procesos, ports mal configurados, deps missing) y consolidando la observabilidad.
+- **DOR:** Auditoría 2026-11-21 completada; `tracking.yaml` actualizado con findings del incidente (P0–P3).
+- **Entregables:**
+  - Script de limpieza de procesos huérfanos (`scripts/cleanup_orphans.py`).
+  - Validación de puertos en CI/CD (`test_config_ports.py`).
+  - Inclusión de dependencias críticas en `pyproject.toml` (pyiceberg-core).
+  - Refactor `DlqMixin` para evitar falsas alarmas (Issue #180).
+- **DOD:** `ocm-market-data` reinicia sin `address already in use`; `streaming_hydra` bajo control operativo; fixtures de tests excluidas de la DLQ.
+- **Criterio de salida:** Validación de estabilidad del sistema (24h de uptime en carga, sin `deadman-switch` alert).
+
 ### F5 — Escala (6+ meses)
 
 - **Objetivo:** millones de eventos/día, multiworker (ADR-0019, ADR-0020, H-13 DuckDB).
 - **DOR:** F4 cerrada; ADR-0019/0020 en revisión.
 - **Entregables:** catalog Iceberg remoto (REST/Nessie/MinIO); streaming dedicado (Dagster/Flink) para Silver→Gold; decisión DuckDB (adoptar con ADR o eliminar).
 - **DOD:** catalog remoto en staging; pipelines fuera del feed; benchmarks documentados.
+
+### Fase 6 — Estabilización Post-Incidente y Automatización de Recuperación (2026-11-22+)
+
+- **Objetivo:** Resolver las causas raíz del incidente del 2026-11-21 (systemd huérfanos, desalineación de puertos, visibilidad de DLQ) e implementar blindaje automático contra regresiones operativas.
+- **DOR:** Auditoría de sistema 2026-11-21 cerrada; `tracking.yaml` actualizado con hallazgos P0/P1.
+- **Entregables:**
+  1. **Blindaje de systemd**: Implementar `Conflicts=` y `StopWhenUnneeded=` en units para evitar procesos huérfanos reteniendo puertos.
+  2. **SSOT de Puertos**: Unificar `ALERTMANAGER_HOST_PORT` y otros en un único archivo de configuración (`ocm/config/constants/ports.py` o similar) para evitar desalineación en banners y configuraciones.
+  3. **Refactor DLQ (Issue #180)**: Implementar `DlqMixin` para garantizar que la lógica de reintento y envío a DLQ sea uniforme y no genere falsas alarmas por fixtures de test.
+  4. **Health Check Operativo**: Extender `scripts/engineering_health_check.py` para verificar que los servicios de infraestructura (Docker Compose) y systemd estén en el estado esperado.
+- **DOD:** Cero procesos huérfanos en restarts; `uv run ocm` reporta puertos correctos; tests de integración Kafka no ensucian `ocm.dlq`; `engineering_health_check` detecta servicios caídos.
+- **Criterio de salida:** 7 días sin caídas por `address already in use` o desalineación de puertos; Issue #180 cerrado.
 
 ### Mapa Fase ↔ Hallazgos (gobernanza; SSOT de estado en `tracking.yaml`)
 
@@ -558,8 +582,9 @@ Todo valor fijado queda registrado en tracking.yaml con el comando y el hash de 
 | 2026-08-23 | (B-50) | **B-50 CERRADO**: pip-audit vulnerabilities (aiohttp 3.14.1→3.14.3, cryptography 49.0.0→50.0.0) ya resueltas en commit 876cf38 (bump ccxt 4.5.70→4.5.74). Fix transitivo. pip-audit → exit 0. |
 | 2026-08-31 | (B-53) | **B-53 CERRADO**: Semgrep non-blocking adoptado (ADR-0034 Propuesto — aprobación formal pendiente) — `policies/semgrep/architecture.yaml` con 8 reglas declarativas (domain-application-no-os-environ, application-no-subprocess, domain-no-open, domain-no-ccxt, domain-application-no-md5, domain-no-random-crypto, logging-secrets, domain-no-pyiceberg) que complementan AST guards (R11 subprocess en domain) e import-linter (BC-03/05/06/08/09); job CI "Semgrep (architecture rules, non-blocking)" en ocm-ci.yml (continue-on-error: true, uv tool run, --baseline origin/main). Reglas descartadas por redundancia: domain-no-import-* (ya cubren BC-03/05/06/08/09 e import-linter BC-08/09) y pandas-no-append (pandas eliminado del repo; patrón generaba falsos positivos list.append). Baseline real: 1 finding documentado (cursor_store.py:452 — mensaje estático REDIS_PASSWORD, no loguea el valor). Semgrep NO blocking (sin gap material de seguridad, F-PLA-07). |
 | 2026-08-23 | (B-52) | **B-52 CERRADO**: ADR-0032 implementado — .github/CODEOWNERS (5 paths); policies/evidence.json (SHA256 de 5 archivos policy-critical); CI job "Policy gate (evidence hash)" en ocm-ci.yml. Branch protection pre-existente (9 required checks + dismiss stale + require code owner reviews). GAP: required_approving_review_count=0 (ADR pide 1; GitHub admin). |
+| 2026-11-21 | (Incidente) | **ESTABILIZACIÓN POST-INCIDENTE (2026-11-21)**: remediación de 6 causas raíz (huérfanos systemd, Alertmanager host/port, pyiceberg-core deps, obs 0/5, dashboard ports, dnsmasq); `ocm-market-data.service` restaurado; `streaming_hydra` detenido (high CPU/misconfig); DLQ fixtures descartadas como pérdida (Issue #180); load residual opencode documentado (#179); **Fase 6** definida en Plan Maestro. |
 | 2026-08-23 | (B-51) | **B-51 (Option 3) — avance documentado, pendiente de cierre en tracking (PENDIENTE):** policies/registry.yaml = SSOT canónico para reglas R1-R16; tracking.yaml rules marcadas DEPRECATED (compatibility layer). IDs R1-R16 alineados. audit_validator M21-M25 PASS. engineering_health_check.py sin cambios (lee tracking.yaml rules deprecated). |
-| 2026-08-24 | (B-54) | **B-54 — avance documentado, pendiente de cierre en tracking (PENDIENTE):** Maintainability strategy implementada — ADR-0035 (SonarQube NOT JUSTIFIED) + ADR-0036 (vulture/complexity) ya existían en main; pyproject.toml ruff select=["E","F","I","C901","PLR","SIM"] con ignores PLR2004/0913/0912/0911/0915; 11 safe auto-fixes; 79 baseline violations; vulture CI non-blocking (continue-on-error: true); scripts/compliance_report.py (nightly report ruff + vulture). |
+oldString:| 2026-08-24 | (B-54) | **B-54 — avance documentado, pendiente de cierre en tracking (PENDIENTE):** Maintainability strategy implementada — ADR-0035 (SonarQube NOT JUSTIFIED) + ADR-0036 (vulture/complexity) ya existían en main; pyproject.toml ruff select=["E","F","I","C901","PLR","SIM"] con ignores PLR2004/0913/0912/0911/0915; 11 safe auto-fixes; 79 baseline violations; vulture CI non-blocking (continue-on-error: true); scripts/compliance_report.py (nightly report ruff + vulture). |
 | 2026-08-24 | (B-56) | **B-56 CERRADO**: CI stage ordering — policy-gate job added to ocm-ci.yml; depends on all 9 existing jobs; runs engineering_health + audit_validator M1..M25; integration-tests now depends on policy-gate; CI DAG: architecture+engineering-health → guards/tests/quality → policy-gate → integration; all existing required checks preserved. |
 | 2026-08-24 | (B-57) | **B-57 CERRADO**: CD sequence implementada per ADR-0037 — deploy_ocm.sh script con secuencia verify/deploy/rollback/evidence; .github/workflows/ocm-cd.yml workflow creado (ACCEPT/ROLLBACK inputs); artifact SHA build integrada en ocm-ci.yml; health checks via health_check.sh existente; evidencia inmutable en deploy_evidence_*.json. |
 | 2026-08-24 | (B-58) | **B-58 CERRADO**: Grafana provisioning versionado — datasources.yml y ocm_pipeline.json añadidos en deploy/monitoring/grafana/; .gitignore removió excepciones directory para estos paths; dashboards/ocm_pipeline.json con path default GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH; repository reproducible desde checkout limpio; evidencia inmutable. |

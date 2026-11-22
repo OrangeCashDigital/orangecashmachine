@@ -50,6 +50,7 @@ from market_data.ports.outbound.book_builder import (
 from market_data.ports.outbound.gap_event_publisher import GapEventPublisherPort
 from market_data.ports.outbound.kafka_consumer import KafkaConsumerPort, KafkaMessage
 from market_data.ports.outbound.kafka_producer import KafkaProducerPort
+from shared.kafka.dlq_mixin import DlqMixin
 from shared.kafka.schemas.orderbook import (
     OrderBookDeltaPayload,
     OrderBookSnapshotPayload,
@@ -74,7 +75,7 @@ def _load_payload_type(value: bytes) -> Optional[str]:
         return None
 
 
-class BookBuilderConsumer:
+class BookBuilderConsumer(DlqMixin):
     """
     Stream processor: orderbook.raw → book.snapshot / book.delta.
 
@@ -90,6 +91,10 @@ class BookBuilderConsumer:
     builder      : BookBuilderPort — use case de reconstrucción L2 (inyectado)
     poll_timeout_ms / max_poll_records : tuning del loop
     """
+
+    @property
+    def _dlq(self) -> KafkaProducerPort | None:
+        return self._producer
 
     def __init__(
         self,
@@ -336,26 +341,6 @@ class BookBuilderConsumer:
                 symbol=outcome.symbol,
                 update_id=outcome.update_id,
             ).warning("book_builder_stale | {}", outcome.detail)
-
-    async def _send_to_dlq(self, msg: KafkaMessage, reason: str) -> None:
-        """Envía mensaje no procesable al DLQ. SafeOps — nunca lanza."""
-        _offset = getattr(msg, "offset", "unknown")
-        _topic = getattr(msg, "topic", "unknown")
-        try:
-            await self._producer.produce(
-                topic=TOPIC_DLQ,
-                value=msg.value,
-                headers={"reason": reason, "original_topic": _topic},
-            )
-            self._raw_metrics.event_failed(reason="dlq_sent")
-        except Exception as exc:
-            self._log.error(
-                "book_builder_dlq_send_error — mensaje perdido sin recuperación",
-                reason=reason,
-                offset=_offset,
-                error=str(exc),
-            )
-            self._raw_metrics.event_failed(reason="dlq_send_error")
 
 
 __all__ = ["BookBuilderConsumer"]

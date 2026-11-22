@@ -135,6 +135,7 @@ class KafkaGapPublisher:
         from aiokafka.protocol.metadata import MetadataRequest
 
         admin = AIOKafkaAdminClient(bootstrap_servers=self._bootstrap_servers)
+        cluster_id: str | None = None
         try:
             await admin.start()
             # Enviar petición de metadatos para obtener la respuesta completa, que contiene cluster_id.
@@ -175,7 +176,7 @@ class KafkaGapPublisher:
             self._bootstrap_servers,
             self._topic,
             self._headers,
-            cluster_id if "cluster_id" in locals() else "unknown",
+            cluster_id or "unknown",
         )
 
     async def stop(self) -> None:
