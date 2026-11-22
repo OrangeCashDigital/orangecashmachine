@@ -54,6 +54,7 @@ from trading.ports.outbound.transport import (
     OrderState,
     OrderTransport,
 )
+from market_data.ports.outbound.market_data_view import MarketDataViewPort
 
 __all__ = ["LiveExecutor", "OrderResult"]
 
