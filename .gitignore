@@ -109,3 +109,5 @@ deploy/deploy_evidence_*.json
 audit/
 ruff_violations.txt
 violation_report.txt
+.audit/
+.audit_preflight.txt
