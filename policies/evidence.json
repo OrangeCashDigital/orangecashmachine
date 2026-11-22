@@ -9,6 +9,7 @@
     "scripts/domain_subprocess_guard.py": "459cd395f45e90f2ad1aabf91ee16b5aae3f8613b5687c3be7f21374cd1c9e81",
     "policies/registry.yaml": "3ad07310d713a9d8201dcb479856e9c6286bdf97a5b53fd6171555804461fab8",
     ".github/workflows/ocm-ci.yml": "995aeb93f4dd5dde7bb84ddede174a036d8a4e5b06e79b1ea21704264f9bed6a",
+    "scripts/check_production_gates.py": "f6d0581f620334f4a18171428316efeec99937cf39006a5fdcd30f0af91fe795",
     "architecture_linter/staged_ports.py": "49be20fabc73287654506eaf006a766974d572b7f2ac34dfb40743c5d43799ad",
     "architecture_linter/rules/arch_006.py": "f8828d6dbaa549beb607f2d28b11caa59f9922c714af593a5501f9579ecc9fe8"
   }
