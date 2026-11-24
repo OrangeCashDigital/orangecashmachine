@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-from typing import Optional
+from typing import Any, Optional
 
 from loguru import logger
 
@@ -264,6 +264,27 @@ class KafkaProducerAdapter:
         if not ok:
             self._log.bind(topic=topic).critical("kafka_produce_not_confirmed")
             raise KafkaProducerError(f"kafka produce no confirmado: topic={topic} (send_async retornó False)") from None
+
+    async def send(
+        self,
+        topic: str,
+        value: bytes,
+        key: Optional[bytes] = None,
+        headers: Optional[dict[str, str]] = None,
+    ) -> Any:
+        """
+        Fire-and-forget send. Retorna el Future de aiokafka; el caller
+        puede await-earlo para confirmar delivery o descartarlo para
+        throughput.
+
+        Espeja la semántica de AIOKafkaProducer.send() para que los
+        publishers acepten tanto el producer crudo como este adapter
+        de forma transparente (AUD-12).
+        """
+        if not self._started or self._producer is None:
+            raise RuntimeError("KafkaProducerAdapter.send() called before start()")
+        kafka_headers = [(k, v.encode() if isinstance(v, str) else v) for k, v in headers.items()] if headers else []
+        return await self._producer.send(topic, value=value, key=key, headers=kafka_headers)
 
     async def stop(self) -> None:
         """

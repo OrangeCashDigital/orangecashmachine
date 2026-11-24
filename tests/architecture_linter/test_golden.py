@@ -1,7 +1,7 @@
 """Golden tests del Architecture Governance Linter contra el repo OCM real.
 
 Reflejan el estado ACTUAL del repositorio (verificado manualmente en
-docs/audits/2026-08-16-architecture-linter.md). Si una regla cambia su
+docs/audits/AUDIT_OCM_architecture-linter_2026-08-16.md). Si una regla cambia su
 veredicto, este test lo detecta: o el código cambió (revisar), o la regla
 introdujo un falso positivo/negativo (corregir).
 

@@ -38,11 +38,11 @@
 
 **Décisión Humana Requerida (D-DOC-01):** Activar C901/PLR/SIM en ruff (non-blocking) para cerrar gap de maintainability
 
-### F-DOC-02 — CodeQL/Trivy en PR (no solo semanal)
+### F-DOC-02 — CodeQL/Trivy en PR (no solo con job programado)
 **Severity:** MEDIUM | **Classification:** CONTRADICCIÓN | **Corrección factual**
 
 **Evidencia:**
-- CodeQL y Trivy se ejecutan en **push/PR + schedule weekly**, no solo "semanal" como afirmó F-PL-08
+- CodeQL y Trivy se ejecutan en **push/PR + schedule weekly**, no solo con un job programado como afirmó F-PL-08
 - La cobertura de seguridad es mejor de lo declarado previamente
 - **No contradice la conclusión final**, pero corrige la evidencia
 
@@ -92,13 +92,13 @@
 
 **Décisión Humana Requerida (D-DOC-03):** Extender `audit_validator` con M21..M25 y evolucionar tracking.yaml → `policies/registry.yaml`
 
-### F-DOC-06 — CodeQL/Trivy PR+weekly — corrected from "solo semanal"
+### F-DOC-06 — CodeQL/Trivy PR+weekly — corrected from "solo job programado"
 **Severity:** MEDIUM | **Classification:** CONTRADICCIÓN
 
 **Evidencia:**
 - `.github/codeql.yml`: push + pull_request main + schedule weekly `23 4 * * 1`
-- `.github/trivy.yml`: push + PR + schedule semanal `0 6 * * 1`
-- **Corrección factual:** documentación previa decía "CodeQL push/PR + weekly" (solo nocturno)
+- `.github/trivy.yml`: push + PR + schedule weekly `0 6 * * 1`
+- **Corrección factual:** documentación previa decía "CodeQL push/PR + weekly" (solo con job programado)
 
 **Décisión Humana Requerida (D-DOC-02):** Corregir documentación: CodeQL/Trivy en PR + weekly
 

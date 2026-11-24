@@ -72,7 +72,7 @@ CI y en el commit local. Ver ADR-0010 para la decisión completa.
 
 ### Gates de CI (`.github/workflows/ocm-ci.yml`)
 
-- `architecture` (import-linter, 51 contratos) — fail-fast, bloquea el merge si un BC-NN se rompe.
+- `architecture` (import-linter, 54 contratos) — fail-fast, bloquea el merge si un BC-NN se rompe.
 - `quality` — ruff check, ruff format, mypy . (todo el código de producción, no solo shared/), SSOT literales, pip-audit.
 
 ### Scripts de gobernanza (`scripts/`)
@@ -93,8 +93,8 @@ kafka) · BC-46 (`enums` stdlib-only) · BC-47 (`kafka` no importa dominio) · B
 - `pip-audit --requirement pyproject.toml` en CI (vulnerabilidades conocidas).
 - Bandit `-ll` en CI (job `security`, umbral BLOCKER) + pre-commit.
 - Gitleaks en CI (push/PR a main) + pre-commit.
-- CodeQL en CI (push/PR + semanal, Python, análisis de dataflow).
-- Trivy filesystem scan en CI (push/PR + semanal, CRITICAL/HIGH).
+- CodeQL en CI (push/PR + schedule weekly, Python, análisis de dataflow).
+- Trivy filesystem scan en CI (push/PR + schedule weekly, CRITICAL/HIGH).
 - Semgrep en CI (reglas de arquitectura, non-blocking).
 - Dependabot semanal (ecosistema `pip` + `github-actions`).
 - Pre-commit: ruff, import-linter, mypy shared/, SSOT — detección local antes del commit.
@@ -138,8 +138,9 @@ histórico y nunca por su número de forma ambigua.
 ## 10. Staged Ports Gobernados (ADR-0044)
 
 Política adoptada por decisión humana 2026-09-24 (modelo híbrido). Implementación
-técnica del enforcement pendiente de fase posterior (ARCH-006 consumo de registro +
-M26 + golden + tests + CI).
+técnica del enforcement: **ARCH-006 consumo de registro + golden + tests IMPLEMENTADOS**
+(2026-11-24); **M26** (validación staged ports en `audit_validator`) sigue pendiente
+como trabajo futuro; CI policy gate bloqueante vigente.
 
 Aplica a **todo Staged Port de OCM, presente o futuro**; MarketDataViewPort es el
 primer caso motivador, no el único.
@@ -185,10 +186,12 @@ del registro y ARCH-006 lo trata como Port normal con consumidor.
 
 ### Quién controla
 
-- **ARCH-006** — guard contra Ports huérfanos; consumirá el estado staged válido
-  (implementación pendiente; hoy detecta el port como huérfano).
-- **Policy validation** — `audit_validator` audita el registro (futuro M26 para
-  staged ports); CI policy gate sigue bloqueante.
+- **ARCH-006** — guard contra Ports huérfanos; **consume el estado staged válido**
+  (`architecture_linter/staged_ports.py` + `rules/arch_006.py`; golden y tests staged PASS).
+- **Policy validation** — `audit_validator` audita el registro (**M26** para staged
+  ports: pendiente); CI policy gate sigue bloqueante. Nota: `policies/evidence.json`
+  atesta `staged_ports.py`/`arch_006.py` pero `policy-gate-evidence` aún no verifica
+  esos 2 hashes (F-OCM-24).
 
 ### Relación con CI
 

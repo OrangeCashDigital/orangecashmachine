@@ -9,7 +9,7 @@ Valida en una sola pasada (artefactos normativos N1..N7, ver Plan §13):
   1. tracking.yaml parsea (YAML) y sus enums están cerrados.
   2. coherencia interna: backtest ok ⇒ activada_en_ci true; estado HECHO ⇒
      fecha_cierre + cadena.cierre.evidencia; CONFIRMADO ⇒ evidencia no vacía.
-  3. contratos de arquitectura >= baseline (49) y no-vacuo (sin "Could not find").
+  3. contratos de arquitectura >= baseline (50) y no-vacuo (sin "Could not find").
   4. cada regla activa (activada_en_ci: true) está respaldada por un test/guard
      presente en CI (los nombres de job guardan relación con el dominio).
 
@@ -31,7 +31,7 @@ TRACKING = ROOT / "docs" / "plans" / "tracking.yaml"
 CONFIG = ROOT / "architecture_linter" / "importlinter.toml"
 CI = ROOT / ".github" / "workflows" / "ocm-ci.yml"
 
-MIN_CONTRACTS = 49
+MIN_CONTRACTS = 50  # N4 Plan Maestro: ≥ 50 en vivo (baseline F0 = 49; hoy 54 kept)
 
 # Enums cerrados — SSOT del tracker (ver cabecera de tracking.yaml).
 ESTADOS = {"PENDIENTE", "EN_CURSO", "HECHO", "VERIFICACION", "RECHAZADO"}

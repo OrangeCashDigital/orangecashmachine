@@ -312,7 +312,7 @@ Evidence:
 
 Impact:
 - Reordenar CI añade claridad normativa: Policy Gate = veredicto único PASS/FAIL sobre TODAS las reglas (registry).
-- CodeQL/Trivy nightly ahorra ~15 min/PR sin perder cobertura (semanal ya existe).
+- CodeQL/Trivy en PR + schedule weekly ya cubren la cobertura sin añadir coste por PR.
 - check_production_gates.py (F-PL-04) es el gate de release real.
 
 Required human decision:
