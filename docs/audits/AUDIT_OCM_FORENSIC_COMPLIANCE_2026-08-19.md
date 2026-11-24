@@ -71,7 +71,7 @@ Resultados factuales (EXISTENTE/PROPUESTO/INFERIDO/NO ENCONTRADO):
 | .pre-commit-config.yaml | EXISTENTE | ruff, format, gitleaks, readme-size-guard, import-linter, mypy-shared, ssot-enums, bandit, pytest-pre-push |
 | Terraform/Vault/Consul/Nomad/Packer/Boundary | NO ENCONTRADO | 0 matches en todo el repo |
 | OPA/Conftest/Semgrep/Sonar | NO ENCONTRADO | 0 matches |
-| CodeQL/Trivy | EXISTENTE | codeql.yml (semanal), trivy.yml (semanal) |
+| CodeQL/Trivy | EXISTENTE | codeql.yml (PR + schedule weekly), trivy.yml (PR + schedule weekly) |
 | systemd | DOCUMENTADO (sin units) | ADR-0022; `systemd_reinicia_correctamente: NO_VERIFICADO` |
 | Kubernetes/Helm | NO ENCONTRADO | solo menciones en comentarios |
 
@@ -158,7 +158,7 @@ policy:
 | **AST Guards** | invariantes estructurales de OCM (R11..R16): subprocess en domain, argparse en use_cases, getattr-default, scaffolding CLI, SILENT_PATHS, CycleRunResult | EXISTENTE (scripts + tests + backtest + jobs CI) |
 | **Semgrep** | APIs peligrosas/anti-patrones no estructurales | **NO RECOMENDADO** — Bandit+ruff+CodeQL+AST guards cubren el espacio real; añadirlo no resuelve un hueco |
 | **SonarQube** | complexity/duplication/maintainability | **NO RECOMENDADO** — duplica ruff+mypy+pytest+coverage sin valor marginal para single-host (F-PL-08) |
-| **CodeQL** | dataflow/taint/source→sink (lo que Semgrep/Bandit verían de forma limitada) | EXISTENTE (codeql.yml semanal, SARIF) |
+| **CodeQL** | dataflow/taint/source→sink (lo que Semgrep/Bandit verían de forma limitada) | EXISTENTE (codeql.yml PR + schedule weekly, SARIF) |
 | **Bandit** | APIs inseguras, secretos, subprocess en app | EXISTENTE (CI + pre-commit, -ll) |
 | **mypy/ruff/pytest** | tipos, estilo, comportamiento | EXISTENTE (gates CI) |
 

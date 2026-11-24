@@ -15,7 +15,7 @@ Esta auditoría adversarial re-examina las conclusiones de `AUDIT_OCM_POLICY_LAY
 
 **Confirmación de Semgrep (F-PLA-07):** búsqueda exhaustiva de patrones peligrosos (eval/exec, pickle, shell=True, subprocess, os.environ, crypto, SQL, logging secrets, deserialización) confirma **NO EVIDENCE OF MATERIAL GAP** de seguridad: los 0-2 usos por patrón están todos en infraestructura con mitigaciones verificadas. Bandit (0 Med/High) + CodeQL (PR, dataflow) + Gitleaks + Trivy cubren la superficie real. Semgrep tiene valor **preventivo** (reglas declarativas de arquitectura), no correctivo — ADOPT NON-BLOCKING como máximo, nunca blocking sin baseline.
 
-**Corrección factual (F-PLA-03):** CodeQL y Trivy se ejecutan en **push/PR a main + weekly**, no solo semanal como afirmó la auditoría previa. La cobertura de seguridad es mejor de lo declarado.
+**Corrección factual (F-PLA-03):** CodeQL y Trivy se ejecutan en **push/PR a main + schedule weekly**, no únicamente con un job programado como afirmó la auditoría previa. La cobertura de seguridad es mejor de lo declarado.
 
 **SonarQube (F-PLA-08):** la conclusión final (no adoptar) se **mantiene**, pero la justificación correcta es el **coste operacional en OrangeHouse** (PostgreSQL inexistente, backup inexistente, auth, superficie de ataque, 2-4 h/mes) — NO la duplicación con ruff, que era incorrecta. La señal longitudinal de maintainability puede obtenerse a coste ~0 con ruff extendido + vulture (ya instalado pero nunca ejecutado, F-PLA-02).
 

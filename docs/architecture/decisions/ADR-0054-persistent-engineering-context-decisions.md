@@ -30,7 +30,7 @@ reversible donde sea posible, sin infraestructura prematura.
 Evidencia de partida (verificable en repo): `policies/registry.yaml` (R2..R8
 con `adr: null`), ADR-0045 (CX-14, CX-15/CX-16 enrutados a gate humano),
 ADR-0046 (H3-H9, H3-H10, H3-H12), ADR-0049 (bloque de estado D20b),
-`docs/audits/D19_HUMAN_DECISION_PACK_2026-09-30.md` y
+`docs/audits/AUDIT_OCM_d19-human-decision-pack_2026-09-30.md` y
 `docs/audits/AUDIT_OCM_high-impact-improvements_2026-10-07.md` (F-OCM-01/D-OCM-01).
 
 ## Decisiones humanas cerradas

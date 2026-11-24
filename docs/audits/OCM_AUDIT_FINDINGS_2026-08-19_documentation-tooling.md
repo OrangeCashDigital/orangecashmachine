@@ -13,7 +13,7 @@
 
 **Contradictoria documentada (F-DOC-01):** La auditoría previa F-PL-08 justificó el descarte de SonarQube afirmando que "duplicaría ruff (complexity/duplication ya cubiertos)". **Esa justificación es incorrecta** — Ruff no cubre C901 complexity, duplication, cognitive complexity ni long methods. El gap de maintainability es real.
 
-**CodeQL/Trivy corrige laguna (F-DOC-02):** CodeQL y Trivy se ejecutan en **push/PR + weekly**, no solo "semanal" como afirmó F-PL-08. La cobertura de seguridad es mejor de lo declarado.
+**CodeQL/Trivy corrige laguna (F-DOC-02):** CodeQL y Trivy se ejecutan en **push/PR + schedule weekly**, no solo con un job programado como afirmó F-PL-08. La cobertura de seguridad es mejor de lo declarado.
 
 **Semgrep: valor preventivo (F-DOC-03):** Sin gap material de seguridad (0 ocurrencias de eval/exec/pickle/shell=True en domain/application). Valor preventivo: reglas declarativas YAML para invariantes de arquitectura. **NO ADOPT como blocking**, SÍ adoptar NON-BLOCKING.
 

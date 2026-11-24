@@ -96,7 +96,7 @@ Traceability:
 
 ---
 
-## F-PLA-03 — CodeQL se ejecuta en PR (no solo semanal): corrección a F-PL-08
+## F-PLA-03 — CodeQL se ejecuta en PR (no solo con job programado): corrección a F-PL-08
 
 Severity: MEDIUM
 Status: OPEN
