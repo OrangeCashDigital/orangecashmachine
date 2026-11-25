@@ -93,8 +93,8 @@ kafka) · BC-46 (`enums` stdlib-only) · BC-47 (`kafka` no importa dominio) · B
 - `pip-audit --requirement pyproject.toml` en CI (vulnerabilidades conocidas).
 - Bandit `-ll` en CI (job `security`, umbral BLOCKER) + pre-commit.
 - Gitleaks en CI (push/PR a main) + pre-commit.
-- CodeQL en CI (push/PR + semanal, Python, análisis de dataflow).
-- Trivy filesystem scan en CI (push/PR + semanal, CRITICAL/HIGH).
+- CodeQL en CI (push/PR + schedule weekly, Python, análisis de dataflow).
+- Trivy filesystem scan en CI (push/PR + schedule weekly, CRITICAL/HIGH).
 - Semgrep en CI (reglas de arquitectura, non-blocking).
 - Dependabot semanal (ecosistema `pip` + `github-actions`).
 - Pre-commit: ruff, import-linter, mypy shared/, SSOT — detección local antes del commit.
