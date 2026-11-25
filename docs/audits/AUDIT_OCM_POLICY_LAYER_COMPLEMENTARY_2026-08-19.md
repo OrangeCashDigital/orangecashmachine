@@ -15,7 +15,7 @@ Esta auditoría adversarial re-examina las conclusiones de `AUDIT_OCM_POLICY_LAY
 
 **Confirmación de Semgrep (F-PLA-07):** búsqueda exhaustiva de patrones peligrosos (eval/exec, pickle, shell=True, subprocess, os.environ, crypto, SQL, logging secrets, deserialización) confirma **NO EVIDENCE OF MATERIAL GAP** de seguridad: los 0-2 usos por patrón están todos en infraestructura con mitigaciones verificadas. Bandit (0 Med/High) + CodeQL (PR, dataflow) + Gitleaks + Trivy cubren la superficie real. Semgrep tiene valor **preventivo** (reglas declarativas de arquitectura), no correctivo — ADOPT NON-BLOCKING como máximo, nunca blocking sin baseline.
 
-**Corrección factual (F-PLA-03):** CodeQL y Trivy se ejecutan en **push/PR a main + weekly**, no solo semanal como afirmó la auditoría previa. La cobertura de seguridad es mejor de lo declarado.
+**Corrección factual (F-PLA-03):** CodeQL y Trivy se ejecutan en **push/PR a main + weekly**, no únicamente con un job programado como afirmó la auditoría previa. La cobertura de seguridad es mejor de lo declarado.
 
 **SonarQube (F-PLA-08):** la conclusión final (no adoptar) se **mantiene**, pero la justificación correcta es el **coste operacional en OrangeHouse** (PostgreSQL inexistente, backup inexistente, auth, superficie de ataque, 2-4 h/mes) — NO la duplicación con ruff, que era incorrecta. La señal longitudinal de maintainability puede obtenerse a coste ~0 con ruff extendido + vulture (ya instalado pero nunca ejecutado, F-PLA-02).
 
@@ -84,7 +84,7 @@ REPRODUCIBILIDAD
 | AST Guards: mantener | R11..R16, tests pos/neg, backtest, CI | **CONFIRMADA** (con gap de metadatos, F-PLA-09) |
 | architecture_linter: mantener | 10 reglas, golden 7 FAIL gobernados | **CONFIRMADA** |
 | Bandit: mantener | -ll → 0 Med/High; 51 Low (B101×25, B110×17, B311×3, B607×2, B603×2, B404×2) | **CONFIRMADA** |
-| CodeQL: mantener | codeql.yml push+PR+weekly (NO solo semanal) | **CONFIRMADA con corrección** (F-PLA-03) |
+| CodeQL: mantener | codeql.yml PR + schedule weekly | **CONFIRMADA con corrección** (F-PLA-03) |
 | Gitleaks: mantener | gitleaks.yml push+PR, fetch-depth 0 | **CONFIRMADA** |
 | Trivy: mantener | trivy.yml push+PR+weekly, CRIT/HIGH, SARIF | **CONFIRMADA** (PR, no solo weekly) |
 | Ruff/mypy/pytest: mantener | gates CI; **ruff solo E/F/I** | **CONFIRMADA con corrección** (F-PLA-01) |
@@ -244,8 +244,8 @@ Justificación:
 - **Ruff → BLOCKING** (E/F/I) + **extender a C901/PLR/SIM non-blocking**
 - **mypy → BLOCKING**
 - **pytest → BLOCKING** (unit + coverage fail_under=40)
-- **CodeQL → PR + NIGHTLY** (dataflow; no gate binario hoy; revisar findings manualmente)
-- **Trivy → PR + NIGHTLY** (fs CRIT/HIGH; no gate binario hoy)
+- **CodeQL → PR + schedule weekly** (dataflow; no gate binario hoy; revisar findings manualmente)
+- **Trivy → PR + schedule weekly** (fs CRIT/HIGH; no gate binario hoy)
 - **Semgrep → NON-BLOCKING** (si se adopta; informacional, `--baseline`)
 - **SonarQube → NOT JUSTIFIED**
 
@@ -455,8 +455,8 @@ F-PL-07 REVALIDADO (F-PLA-04). Ninguna necesidad demostrable. No por moda.
 | Ruff | **BLOCKING** (E/F/I) + **extender** C901/PLR/SIM non-blocking | cerrar gap maintainability a coste ~0 |
 | mypy | **BLOCKING** | tipos |
 | pytest | **BLOCKING** | unit + coverage fail_under=40 |
-| CodeQL | **PR + NIGHTLY** | dataflow/taint; no gate binario hoy; triage manual |
-| Trivy | **PR + NIGHTLY** | fs CRIT/HIGH; no gate binario hoy |
+| CodeQL | **PR + schedule weekly** | dataflow/taint; no gate binario hoy; triage manual |
+| Trivy | **PR + schedule weekly** | fs CRIT/HIGH; no gate binario hoy |
 | pip-audit | **BLOCKING** | deps; 4 vulns pendientes |
 | Dependabot | weekly | deps |
 | vulture | **NON-BLOCKING → BLOCKING** | dead code; ya instalado, nunca ejecutado |
