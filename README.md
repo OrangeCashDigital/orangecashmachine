@@ -314,7 +314,7 @@ Estos principios están formalizados en
 | API gateway     | **Experimental** — FastAPI/JWT (PyJWT, ADR-0051) en fase inicial        |
 | pandas → polars | **Completa** — pandas eliminado del repo (PR #19, 2026-08-23)           |
 | Tipado          | **`mypy --strict` sin errores** sobre el código de producción           |
-| Contratos       | **51 kept / 0 broken** (`import-linter`, 51 contratos BC-NN)            |
+| Contratos       | **54 kept / 0 broken** (`import-linter`, 54 contratos BC-NN)            |
 
 **Hitos recientes:**
 
