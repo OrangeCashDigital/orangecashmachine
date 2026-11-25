@@ -59,6 +59,13 @@ async def test_publisher_e2e_real_kafka():
     await consumer.start()
 
     try:
+        # Esperar asignación de partición y posicionar al final del tópico:
+        # `market.gaps.test` acumula residuos de corridas previas (earliest).
+        # Sin seek_to_end el loop de consumo lee basura y se agota antes del evento nuevo.
+        while not consumer.assignment():
+            await asyncio.sleep(0.05)
+        await consumer.seek_to_end()
+
         # 3. Publish Event
         event = OrderBookGapDetectedEvent(
             event_id=event_id,
@@ -73,11 +80,12 @@ async def test_publisher_e2e_real_kafka():
         await publisher.publish_gap_event(event)
 
         # 4. Verify Consumption
-        # Consumir hasta encontrar el evento publicado para evitar residuos de pruebas previas
+        # Consumir hasta encontrar el evento publicado (deadline, no nº fijo de mensajes)
         found = False
         payload = None
         msg = None
-        for _ in range(10):  # Timeout seguro
+        deadline = asyncio.get_event_loop().time() + 10.0
+        while asyncio.get_event_loop().time() < deadline:
             try:
                 msg = await asyncio.wait_for(consumer.getone(), timeout=2.0)
                 payload = msg.value
@@ -85,7 +93,7 @@ async def test_publisher_e2e_real_kafka():
                     found = True
                     break
             except asyncio.TimeoutError:
-                break
+                continue
 
         assert found, f"Event {event_id} not found in topic {TOPIC_NAME}"
         assert payload["event_type"] == "orderbook.gap.detected"

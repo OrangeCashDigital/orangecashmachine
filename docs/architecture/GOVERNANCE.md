@@ -72,7 +72,7 @@ CI y en el commit local. Ver ADR-0010 para la decisión completa.
 
 ### Gates de CI (`.github/workflows/ocm-ci.yml`)
 
-- `architecture` (import-linter, 51 contratos) — fail-fast, bloquea el merge si un BC-NN se rompe.
+- `architecture` (import-linter, 54 contratos) — fail-fast, bloquea el merge si un BC-NN se rompe.
 - `quality` — ruff check, ruff format, mypy . (todo el código de producción, no solo shared/), SSOT literales, pip-audit.
 
 ### Scripts de gobernanza (`scripts/`)
@@ -93,15 +93,15 @@ kafka) · BC-46 (`enums` stdlib-only) · BC-47 (`kafka` no importa dominio) · B
 - `pip-audit --requirement pyproject.toml` en CI (vulnerabilidades conocidas).
 - Bandit `-ll` en CI (job `security`, umbral BLOCKER) + pre-commit.
 - Gitleaks en CI (push/PR a main) + pre-commit.
-- CodeQL en CI (push/PR + semanal, Python, análisis de dataflow).
-- Trivy filesystem scan en CI (push/PR + semanal, CRITICAL/HIGH).
+- CodeQL en CI (push/PR + schedule weekly, Python, análisis de dataflow).
+- Trivy filesystem scan en CI (push/PR + schedule weekly, CRITICAL/HIGH).
 - Semgrep en CI (reglas de arquitectura, non-blocking).
 - Dependabot semanal (ecosistema `pip` + `github-actions`).
 - Pre-commit: ruff, import-linter, mypy shared/, SSOT — detección local antes del commit.
 
 ### SafeOps — LOCAL BYPASS ≠ REPOSITORY BYPASS (M22-B)
 
-- `pre-commit` (`ruff, import-linter:51, mypy shared/, SSOT`) es **control local / feedback temprano** — puede saltarse con `git commit --no-verify` (`-n`) por diseño, no es fuente de autoridad.
+- `pre-commit` (`ruff, import-linter:54, mypy shared/, SSOT`) es **control local / feedback temprano** — puede saltarse con `git commit --no-verify` (`-n`) por diseño, no es fuente de autoridad.
 - `CI` `OrangeCashMachine CI` (`ocm-ci.yml` 13 jobs: `architecture`, `engineering-health`, `app-guard`, `domain-guard`, `trading-guards`, `unit-tests`, `integration-tests`, `config-validation`, `quality`, `semgrep` non-blocking, `policy-gate`, `security`, `Analyze`, `Scan`) es **validación autoritativa y reproducible** — no saltable vía `--no-verify`.
 - `Required Status Checks` (`Branch Protection` `main` `strict: true`, 13→14 contexts incluyendo `Policy gate (evidence hash)` tras M22-B) es **condición técnica de integración** — `PR` solo mergeable si `CI PASS`.
 - `Branch Protection` / `Rulesets` (`enforce_admins: true`, `allow_force_pushes: false`, `allow_deletions: false`) es **enforcement del repositorio** — impide `push directo a main` y `admin bypass`.

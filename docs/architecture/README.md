@@ -42,7 +42,9 @@ detrás de este mapa.
   market-data: proceso independiente REAL (FastAPI)
   packages/market_data/main.py — python -m market_data.main
   /health · /ready · /ohlcv/{exchange}/{symbol}/{timeframe}
-  Estado operativo: actualmente DETENIDO (ni Docker ni local).
+  Estado operativo: ACTIVO vía systemd (ocm-market-data.service, enabled).
+  No usa el contenedor Docker `market-data` (perfil microservices opt-in).
+  Ver AUDIT_OCM_market-data-runtime_2026-11-24.md.
 ```
 
 **Nota sobre el estado embebido de trading/portfolio:** el motor de

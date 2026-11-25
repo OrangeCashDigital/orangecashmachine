@@ -6,7 +6,7 @@
 - **Rol:** fuente de verdad (SSOT) para la evolución técnica del proyecto.
 - **Alineado con:** `docs/audits/AUDIT_OCM_auditoria-integral_2026-08-06.md` — fotografía histórica del estado en commit `dcd1741` (2026-08-06 00:08:04 -0500), **inmutable**.
 - **Datos operativos:** `docs/plans/tracking.yaml` (v2) — fuente de verdad **por máquina**; este documento es el **mapa** que explica cómo funciona el sistema, no el tracker.
-- **Nota de actualización (2026-10-18):** las cifras *baseline* de F0 y los cierres fechados (F0/F1/F2.6) son **fotografías históricas** y no se reescriben. Estado vigente verificado: **51 contratos BC-NN** (51 kept / 0 broken), `fail_under = 50` en `pyproject.toml` (baseline medido 44 %), `mypy --strict` sin errores en producción, `pandas` eliminado del repo. Detalle por hallazgo en `docs/plans/tracking.yaml`.
+- **Nota de actualización (2026-11-24):** las cifras *baseline* de F0 y los cierres fechados (F0/F1/F2.6) son **fotografías históricas** y no se reescriben. Estado vigente verificado: **54 contratos BC-NN** (54 kept / 0 broken; BC-57/58/59 desde 2026-10-30), `fail_under = 50` en `pyproject.toml` (baseline medido 44 %), `mypy --strict` sin errores en producción, `pandas` eliminado del repo. Detalle por hallazgo en `docs/plans/tracking.yaml`.
 
 > ## ⚖️ Regla suprema (preamble)
 > **No se implementará ninguna funcionalidad nueva si degrada cualquiera de los artefactos normativos del proyecto.**
