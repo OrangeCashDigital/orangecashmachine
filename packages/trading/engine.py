@@ -236,7 +236,7 @@ class TradingEngine:
     def oms_summary(self) -> dict[str, Any]:
         return self._oms.summary()
 
-    def validate_signal(self, signal: SignalProtocol) -> "RiskDecision":
+    def evaluate_signal(self, signal: SignalProtocol) -> "RiskDecision":
         """
         Expone la validación de riesgo sin violar Law of Demeter.
 
@@ -246,7 +246,7 @@ class TradingEngine:
         -------
         RiskDecision con campos: rejected (bool), reason (str), size_pct (float).
         """
-        return self._oms.validate_signal(signal)
+        return self._oms.evaluate_signal(signal)
 
     # ------------------------------------------------------------------
     # Private
