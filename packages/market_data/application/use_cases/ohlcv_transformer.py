@@ -354,8 +354,6 @@ class OHLCVTransformer:
         df = cls._align_to_grid(df, timeframe, exchange, symbol)
 
         # ── Stage 2: clasificación por vela ───────────────────────────────────
-        # quality_flag se detach antes de pandera (strict=True rechaza cols extra)
-        # y se re-attach en Stage 5.
         df, quality_flag = cls._validate_and_classify(df, symbol, timeframe, exchange)
 
         # ── Stage 3: limpieza residual + orden ────────────────────────────────
@@ -371,7 +369,7 @@ class OHLCVTransformer:
                 exchange,
                 original_rows,
             )
-            rejected_schema: dict[str, type[pl.DataType]] = {col: pl.Float64 for col in cls.REQUIRED_COLUMNS}
+            rejected_schema: dict[str, pl.DataType] = {col: pl.Float64 for col in cls.REQUIRED_COLUMNS}
             rejected_schema["quality_flag"] = pl.Utf8
             return pl.DataFrame(schema=rejected_schema)
 
