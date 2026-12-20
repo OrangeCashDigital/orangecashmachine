@@ -446,6 +446,7 @@ class CompositionRoot:
             topic=config.integrations.kafka.topic_gaps,
             headers={"x-ocm-dataset": "orderbook"},
             is_test_env=is_test,
+            broker_identity=config.integrations.kafka.broker_identity,
             metrics=metrics,
         )
 

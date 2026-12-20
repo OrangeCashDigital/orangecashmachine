@@ -570,7 +570,8 @@ class KafkaConfig(StrictBaseModel):
     # consumer.py leen esa env var directamente, este campo no se usa en runtime real.
     bootstrap_servers: str = "kafka:9092"
     topic_gaps: str = "market.gaps"
-    cluster_id: str = "production-cluster-id"
+    # Cluster id real del broker (Broker Lock, solo con is_test_env=True).
+    # "production"/"any" son centinelas: lock desactivado (ver rules.py, #296).
     broker_identity: str = "production"
 
     # coerce_env_strings eliminado — ver RedisConfig (mismo principio). (DRY, SRP)
