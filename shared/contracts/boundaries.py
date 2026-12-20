@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Optional, Protocol, runtime_checkable
 
 from shared.enums import SignalDirection
 
@@ -276,4 +276,48 @@ class OrderEventPublisherPort(Protocol):
 
     def publish(self, topic: str, event: object) -> None:
         """Publica un evento de dominio en el topic indicado."""
+        ...
+
+
+@runtime_checkable
+class ExecutionGuardPort(Protocol):
+    """Contrato del kill switch de ejecución (ADR-0063).
+
+    Implementación concreta: ocm.runtime.guard.ExecutionGuard.
+    Compartido entre trading (DI vía composition root) y market_data
+    (singleton de proceso vía guard_context). La abstracción vive en el
+    shared kernel para que ningún BC dependa del otro.
+    """
+
+    @property
+    def stop_reason(self) -> Optional[str]:
+        """Razón de parada — None si el guard no está activo."""
+        ...
+
+    def should_stop(self) -> bool:
+        """True si el guard indica que la ejecución debe detenerse."""
+        ...
+
+    def trigger(self, reason: str) -> None:
+        """Activa el kill switch con razón explícita. Idempotente."""
+        ...
+
+    def record_error(self, reason: str = "") -> None:
+        """Registra un error; puede activar el kill switch por umbral."""
+        ...
+
+    def record_success(self) -> None:
+        """Registra éxito y resetea el contador de errores consecutivos."""
+        ...
+
+    def start(self) -> None:
+        """Marca el inicio de la sesión de ejecución."""
+        ...
+
+    def stop(self) -> None:
+        """Detención limpia al finalizar (llamar en finally)."""
+        ...
+
+    def summary(self) -> dict[str, Any]:
+        """Resumen del estado del guard para record_run / logging."""
         ...

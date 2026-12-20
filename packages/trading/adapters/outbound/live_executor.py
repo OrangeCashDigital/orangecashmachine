@@ -46,7 +46,7 @@ from typing import ClassVar, Optional
 
 from loguru import logger
 
-from shared.contracts.boundaries import ExecutionGuardPortPort
+from shared.contracts.boundaries import ExecutionGuardPort
 from trading.domain.models.order import Order
 from trading.ports.outbound.transport import (
     ExchangeOrderStatus,

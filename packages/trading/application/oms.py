@@ -91,7 +91,7 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, Protocol, runtime_che
 
 from loguru import logger
 
-from shared.contracts.boundaries import ExecutionGuardPortPort
+from shared.contracts.boundaries import ExecutionGuardPort
 from shared.contracts.boundaries import (
     SignalProtocol,
 )  # DIP — execution depende de abstraccion
