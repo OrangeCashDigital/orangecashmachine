@@ -369,7 +369,7 @@ class OHLCVTransformer:
                 exchange,
                 original_rows,
             )
-            rejected_schema: dict[str, pl.DataType] = {col: pl.Float64 for col in cls.REQUIRED_COLUMNS}
+            rejected_schema: dict[str, type[pl.DataType]] = {col: pl.Float64 for col in cls.REQUIRED_COLUMNS}
             rejected_schema["quality_flag"] = pl.Utf8
             return pl.DataFrame(schema=rejected_schema)
 
