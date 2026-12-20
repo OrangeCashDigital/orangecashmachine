@@ -3314,6 +3314,17 @@ hallazgos:
   cadena:
     origen: PYSEC-2026-113
     adr: ADR-0056
+- id: B-62
+  hallazgo_informe: PYSEC-2026-4403/4405/4406 (risk-accept 2026-12-20; ADR-0062)
+  fase: F2
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: CONFIRMADO
+  evidencia: 'pip-audit: orjson 3.11.9 -> PYSEC-2026-4403/4405/4406, sin version de parche publicada. Dependencia indirecta via ccxt; OCM no importa orjson.'
+  descripcion: 'Retirar los ignores de orjson cuando exista version corregida o ccxt deje de requerirlo (ADR-0062)'
+  cadena:
+    origen: PYSEC-2026-4403
+    adr: ADR-0062
 - id: F-OCM-14
   hallazgo_informe: F-OCM-14
   fase: F2
