@@ -46,7 +46,7 @@ from typing import ClassVar, Optional
 
 from loguru import logger
 
-from ocm.runtime.guard import ExecutionGuard
+from shared.contracts.boundaries import ExecutionGuardPortPort
 from trading.domain.models.order import Order
 from trading.ports.outbound.transport import (
     ExchangeOrderStatus,
@@ -69,7 +69,7 @@ class LiveExecutor:
                      composition_root, o PaperTransport en modo paper).
     exchange       : str — ID del exchange (solo logging).
     market_type    : str — "spot" | "linear" | "inverse" (solo logging).
-    guard          : ExecutionGuard | None — kill switch (obligatorio en live).
+    guard          : ExecutionGuardPort | None — kill switch (obligatorio en live).
     max_retries    : int — reintentos con backoff ante errores de transporte.
     backoff_s      : float — backoff base entre reintentos.
     timeout_s      : int — presupuesto total del ciclo submit+reconciliación.
@@ -88,7 +88,7 @@ class LiveExecutor:
         transport: OrderTransport,
         exchange: str = "bybit",
         market_type: str = "spot",
-        guard: ExecutionGuard | None = None,
+        guard: ExecutionGuardPort | None = None,
         max_retries: int = 1,
         backoff_s: float = 0.5,
         timeout_s: int = 10,
