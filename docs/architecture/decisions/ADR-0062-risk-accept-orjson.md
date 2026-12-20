@@ -1,4 +1,4 @@
-# ADR-0061: Risk-accept formal de PYSEC-2026-4403/4405/4406 (orjson 3.11.9)
+# ADR-0062: Risk-accept formal de PYSEC-2026-4403/4405/4406 (orjson 3.11.9)
 
 **Estado:** PROPUESTO
 **Fecha:** 2026-12-20
