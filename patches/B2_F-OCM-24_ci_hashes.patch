@@ -1,0 +1,28 @@
+--- a/.github/workflows/ocm-ci.yml
++++ b/.github/workflows/ocm-ci.yml
+@@ -517,6 +517,8 @@
+           current_hash_domain_guard=$(sha256sum scripts/domain_subprocess_guard.py | awk '{print $1}')
+           current_hash_registry=$(sha256sum policies/registry.yaml | awk '{print $1}')
+           current_hash_workflow=$(sha256sum .github/workflows/ocm-ci.yml | awk '{print $1}')
++          current_hash_staged_ports=$(sha256sum architecture_linter/staged_ports.py | awk '{print $1}')
++          current_hash_arch_006=$(sha256sum architecture_linter/rules/arch_006.py | awk '{print $1}')
+ 
+           # Read expected hashes from evidence.json
+           expected_hash_app_guard=$(python3 -c "import json; print(json.load(open('policies/evidence.json'))['files']['scripts/app_layer_guard.py'])")
+@@ -524,6 +526,8 @@
+           expected_hash_domain_guard=$(python3 -c "import json; print(json.load(open('policies/evidence.json'))['files']['scripts/domain_subprocess_guard.py'])")
+           expected_hash_registry=$(python3 -c "import json; print(json.load(open('policies/evidence.json'))['files']['policies/registry.yaml'])")
+           expected_hash_workflow=$(python3 -c "import json; print(json.load(open('policies/evidence.json'))['files']['.github/workflows/ocm-ci.yml'])")
++          expected_hash_staged_ports=$(python3 -c "import json; print(json.load(open('policies/evidence.json'))['files']['architecture_linter/staged_ports.py'])")
++          expected_hash_arch_006=$(python3 -c "import json; print(json.load(open('policies/evidence.json'))['files']['architecture_linter/rules/arch_006.py'])")
+ 
+           # Compare
+           fail=0
+@@ -542,6 +546,8 @@
+           check_hash "scripts/domain_subprocess_guard.py" "$current_hash_domain_guard" "$expected_hash_domain_guard"
+           check_hash "policies/registry.yaml" "$current_hash_registry" "$expected_hash_registry"
+           check_hash ".github/workflows/ocm-ci.yml" "$current_hash_workflow" "$expected_hash_workflow"
++          check_hash "architecture_linter/staged_ports.py" "$current_hash_staged_ports" "$expected_hash_staged_ports"
++          check_hash "architecture_linter/rules/arch_006.py" "$current_hash_arch_006" "$expected_hash_arch_006"
+ 
+           if [ "$fail" -eq 1 ]; then

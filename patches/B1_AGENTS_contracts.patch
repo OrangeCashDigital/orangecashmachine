@@ -1,0 +1,10 @@
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -23,7 +23,7 @@
+ # AGENTS.md — OrangeCashMachine
+ 
+ Crypto market data lakehouse. Medallion (Bronze→Silver→Gold) + Iceberg + Hydra.
+-Clean/Hexagonal with bounded contexts and 51 import-linter contracts (BC-NN; baseline F2.1, verificado en CI: 51 kept / 0 broken).
++Clean/Hexagonal with bounded contexts and 54 import-linter contracts (BC-NN; baseline F2.1, verificado en CI: 54 kept / 0 broken).
+ 
+ ## ⚠️ Autonomous Agent Audit & Compliance Protocol
