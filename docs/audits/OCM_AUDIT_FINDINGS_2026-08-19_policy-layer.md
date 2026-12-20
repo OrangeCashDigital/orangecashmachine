@@ -252,7 +252,7 @@ Source: análisis FASE 5, 6 del informe canónico
 Evidence:
 - import-linter (50 BC) + AST guards (R11..R16) + Bandit + ruff + mypy + pip-audit + CodeQL + Trivy + Gitleaks ya cubren: boundaries, invariantes estructurales, APIs peligrosas, vulns, taint, secrets
 - 0 matches de Semgrep/Sonar/OPA/Conftest en el repo
-- CodeQL ya está en CI (`codeql.yml`, schedule semanal) con dataflow/taint que Semgrep no superaría marginalmente para Python en un repo de este tamaño
+- CodeQL ya está en CI (`codeql.yml`, PR + schedule weekly) con dataflow/taint que Semgrep no superaría marginalmente para Python en un repo de este tamaño
 - SonarQube duplicaría ruff+mypy+pytest (complexity/duplication/coverage ya cubiertos) sin valor marginal para un single-host
 
 Impact:
