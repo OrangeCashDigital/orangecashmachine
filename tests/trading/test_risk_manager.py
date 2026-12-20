@@ -43,7 +43,7 @@ def test_sizing_within_limits_returns_approved() -> None:
     )
     risk = RiskManager(config=cfg, capital_usd=10_000.0)
 
-    decision = risk.validate(_signal())
+    decision = risk.evaluate(_signal())
 
     assert decision.approved is True
     assert decision.reason == "ok"
@@ -58,7 +58,7 @@ def test_sizing_exceeds_max_order_usd_rejects() -> None:
     )
     risk = RiskManager(config=cfg, capital_usd=10_000.0)
 
-    decision = risk.validate(_signal())
+    decision = risk.evaluate(_signal())
 
     assert decision.approved is True
     assert decision.size_pct == pytest.approx(400.0 / 10_000.0)
@@ -78,7 +78,7 @@ def test_drawdown_triggers_halt() -> None:
     risk.record_close(pnl_usd=-600.0)
 
     assert risk.is_halted is True
-    decision = risk.validate(_signal())
+    decision = risk.evaluate(_signal())
     assert decision.approved is False
     assert "system_halted" in decision.reason
 
@@ -87,7 +87,7 @@ def test_min_confidence_filter_rejects_low_signal() -> None:
     cfg = RiskConfig(signal_filter=SignalFilterConfig(min_confidence=0.8))
     risk = RiskManager(config=cfg, capital_usd=10_000.0)
 
-    decision = risk.validate(_signal(confidence=0.5))
+    decision = risk.evaluate(_signal(confidence=0.5))
 
     assert decision.rejected is True
     assert decision.reason.startswith("confidence_too_low")
@@ -100,7 +100,7 @@ def test_kill_switch_halts_all_signals() -> None:
 
     assert risk.is_halted is True
     for direction in ("buy", "sell"):
-        decision = risk.validate(_signal(direction=direction))
+        decision = risk.evaluate(_signal(direction=direction))
         assert decision.approved is False
         assert "system_halted:manual" in decision.reason
 
@@ -156,7 +156,7 @@ def test_validate_internal_error_returns_rejection() -> None:
 
     risk = RiskManager(config=RiskConfig(), capital_usd=10_000.0)
 
-    decision = risk.validate(_BrokenSignal())
+    decision = risk.evaluate(_BrokenSignal())
 
     assert decision.approved is False
     assert "internal_error:boom" in decision.reason

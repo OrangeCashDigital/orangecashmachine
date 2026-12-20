@@ -41,7 +41,7 @@ class MockSignal:
 
 def test_oms_handles_executor_timeout_as_rejected(mock_risk, mock_executor, mock_portfolio):
     # Setup
-    mock_risk.validate.return_value = MagicMock(rejected=False, size_pct=0.1)
+    mock_risk.evaluate.return_value = MagicMock(rejected=False, size_pct=0.1)
     oms = OMS(risk_manager=mock_risk, executor=mock_executor, portfolio=mock_portfolio)
     signal = MockSignal("BTC/USDT", 1.0)
 
@@ -59,7 +59,7 @@ def test_oms_handles_executor_timeout_as_rejected(mock_risk, mock_executor, mock
 
 def test_oms_handles_executor_rejection_as_rejected(mock_risk, mock_executor, mock_portfolio):
     # Setup
-    mock_risk.validate.return_value = MagicMock(rejected=False, size_pct=0.1)
+    mock_risk.evaluate.return_value = MagicMock(rejected=False, size_pct=0.1)
     oms = OMS(risk_manager=mock_risk, executor=mock_executor, portfolio=mock_portfolio)
     signal = MockSignal("BTC/USDT", 1.0)
 

@@ -31,7 +31,7 @@ TRACKING = ROOT / "docs" / "plans" / "tracking.yaml"
 CONFIG = ROOT / "architecture_linter" / "importlinter.toml"
 CI = ROOT / ".github" / "workflows" / "ocm-ci.yml"
 
-MIN_CONTRACTS = 49
+MIN_CONTRACTS = 50
 
 # Enums cerrados — SSOT del tracker (ver cabecera de tracking.yaml).
 ESTADOS = {"PENDIENTE", "EN_CURSO", "HECHO", "VERIFICACION", "RECHAZADO"}

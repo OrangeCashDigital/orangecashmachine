@@ -329,7 +329,7 @@ def test_max_order_usd_clamps_entry_sizing() -> None:
     cfg = RiskConfig(order=OrderLimits(min_order_usd=10.0, max_order_usd=400.0))
     risk = RiskManager(config=cfg, capital_usd=10_000.0)
 
-    decision = risk.validate(_signal("buy", price=100.0))
+    decision = risk.evaluate(_signal("buy", price=100.0))
     assert decision.approved
     assert decision.size_pct == pytest.approx(400.0 / 10_000.0), "clamp a max_order_usd"
 
@@ -343,8 +343,8 @@ def test_validate_skips_max_open_positions_for_reduction() -> None:
     # vía la API real (record_position), no vía record_open() (no-op).
     risk.record_position("BTC/USDT", quantity=1.0, avg_entry=100.0)
 
-    assert risk.validate(_signal("buy", price=100.0)).rejected, "apertura bloqueada"
-    assert risk.validate(_signal("sell", price=100.0, quantity=0.37)).approved, (
+    assert risk.evaluate(_signal("buy", price=100.0)).rejected, "apertura bloqueada"
+    assert risk.evaluate(_signal("sell", price=100.0, quantity=0.37)).approved, (
         "reducción no bloqueada por max_open_positions"
     )
 
