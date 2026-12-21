@@ -47,6 +47,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 
+from market_data.adapters.outbound.exchange.ccxt_credentials import build_ccxt_credentials
 from ocm.config import env_vars
 from ocm.observability import bind_pipeline, bootstrap_logging, configure_logging
 from ocm.runtime import guard_context
@@ -175,7 +176,7 @@ async def _ingestion_loop(ctx: RuntimeContext, guard: ExecutionGuard) -> None:
                         market_type=market_type,
                         pipeline="ohlcv",
                         mode="incremental",
-                        credentials=exc_cfg.ccxt_credentials(),
+                        credentials=build_ccxt_credentials(exc_cfg),
                         resilience=exc_cfg.resilience,
                         symbols=symbols,
                         timeframes=app_cfg.pipeline.historical.timeframes,

@@ -44,6 +44,11 @@ from ocm.config.layers.coercion import (  # noqa: F401
     coerce_string,
 )
 
+# ── L2.5: Credenciales de exchange (SSOT: layers/credentials.py) ─────────────
+from ocm.config.layers.credentials import (  # noqa: F401
+    apply_exchange_credentials,
+)
+
 # ── L2: Override de entorno (SSOT: layers/env_override.py) ───────────────────
 from ocm.config.layers.env_override import (  # noqa: F401
     apply_env_overrides,
