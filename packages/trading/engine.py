@@ -11,7 +11,7 @@ Orquestar el ciclo completo:
   1. Cargar datos desde GoldStorage
   2. Ejecutar estrategia → señales
   3. Enviar señales al OMS
-  4. Respetar el ExecutionGuard
+  4. Respetar el ExecutionGuardPort
 
 No contiene lógica de riesgo (RiskManager), ni de órdenes (OMS),
 ni de estrategia (BaseStrategy). Solo los conecta. (SRP)
@@ -40,8 +40,8 @@ from typing import Any, Optional, cast
 import polars as pl
 from loguru import logger
 
-from ocm.runtime.guard import ExecutionGuard
 from shared.contracts.boundaries import (
+    ExecutionGuardPort,
     FeatureSource,
     SignalProtocol,
 )  # SSOT — unica definicion del contrato
@@ -105,7 +105,7 @@ class TradingEngine:
     strategy     : BaseStrategy
     oms          : OMS
     data_source  : FeatureSource
-    guard        : ExecutionGuard, optional
+    guard        : ExecutionGuardPort, optional
     exchange     : str
     market_type  : str  — "spot" | "linear" | "inverse"
     portfolio    : SupportsPositionSnapshot, optional — proveedor de posiciones
@@ -119,7 +119,7 @@ class TradingEngine:
         strategy: BaseStrategy,
         oms: OMS,
         data_source: FeatureSource,
-        guard: Optional[ExecutionGuard] = None,
+        guard: Optional[ExecutionGuardPort] = None,
         exchange: str = "bybit",
         market_type: str = "spot",
         portfolio: Optional[SupportsPositionSnapshot] = None,
