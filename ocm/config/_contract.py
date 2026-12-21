@@ -49,6 +49,11 @@ from ocm.config.layers.env_override import (  # noqa: F401
     apply_env_overrides,
 )
 
+# ── L2.5: Credenciales de exchange (SSOT: layers/credentials.py) ─────────────
+from ocm.config.layers.credentials import (  # noqa: F401
+    apply_exchange_credentials,
+)
+
 # ── L5: Reglas de negocio (SSOT: layers/rules.py) ────────────────────────────
 from ocm.config.layers.rules import (  # noqa: F401
     ConfigRuleViolation,
