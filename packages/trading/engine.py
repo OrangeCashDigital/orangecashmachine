@@ -11,7 +11,7 @@ Orquestar el ciclo completo:
   1. Cargar datos desde GoldStorage
   2. Ejecutar estrategia → señales
   3. Enviar señales al OMS
-  4. Respetar el ExecutionGuard
+  4. Respetar el ExecutionGuardPort
 
 No contiene lógica de riesgo (RiskManager), ni de órdenes (OMS),
 ni de estrategia (BaseStrategy). Solo los conecta. (SRP)
@@ -40,8 +40,8 @@ from typing import Any, Optional, cast
 import polars as pl
 from loguru import logger
 
-from ocm.runtime.guard import ExecutionGuard
 from shared.contracts.boundaries import (
+    ExecutionGuardPort,
     FeatureSource,
     SignalProtocol,
 )  # SSOT — unica definicion del contrato
@@ -105,7 +105,7 @@ class TradingEngine:
     strategy     : BaseStrategy
     oms          : OMS
     data_source  : FeatureSource
-    guard        : ExecutionGuard, optional
+    guard        : ExecutionGuardPort, optional
     exchange     : str
     market_type  : str  — "spot" | "linear" | "inverse"
     portfolio    : SupportsPositionSnapshot, optional — proveedor de posiciones
@@ -119,7 +119,7 @@ class TradingEngine:
         strategy: BaseStrategy,
         oms: OMS,
         data_source: FeatureSource,
-        guard: Optional[ExecutionGuard] = None,
+        guard: Optional[ExecutionGuardPort] = None,
         exchange: str = "bybit",
         market_type: str = "spot",
         portfolio: Optional[SupportsPositionSnapshot] = None,
@@ -236,7 +236,7 @@ class TradingEngine:
     def oms_summary(self) -> dict[str, Any]:
         return self._oms.summary()
 
-    def validate_signal(self, signal: SignalProtocol) -> "RiskDecision":
+    def evaluate_signal(self, signal: SignalProtocol) -> "RiskDecision":
         """
         Expone la validación de riesgo sin violar Law of Demeter.
 
@@ -246,7 +246,7 @@ class TradingEngine:
         -------
         RiskDecision con campos: rejected (bool), reason (str), size_pct (float).
         """
-        return self._oms.validate_signal(signal)
+        return self._oms.evaluate_signal(signal)
 
     # ------------------------------------------------------------------
     # Private

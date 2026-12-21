@@ -118,3 +118,4 @@ violation_report.txt
 staged_*.diff
 logs/*.log
 logs/*.log.gz
+docs/*.pdf

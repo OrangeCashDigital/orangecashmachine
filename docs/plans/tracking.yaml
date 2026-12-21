@@ -1296,56 +1296,39 @@ hallazgos:
   hallazgo_informe: F-027
   fase: F2
   prioridad: BAJA
-  estado: PENDIENTE
+  estado: HECHO
   estado_auditoria: CONFIRMADO
-  evidencia: 'env_vars.py declara KAFKA_ENABLED con docstring extenso sobre feature
-    flag Kappa; busqueda exhaustiva sin consumidores reales en packages/apps/ocm.
-    Streaming canary funciona sin que esta variable este seteada ni leida. Vinculo
-    con F-031/B-46 (2026-08-10): KAFKA_ENABLED no tiene consumidores porque el path
-    Kappa OHLCV nunca se conecto; KafkaOHLCVPublisher (si existiera wiring) respetaria
-    integrations.kafka.enabled via AppConfig (_build_kafka_publisher, pipeline_factory.py:166)
-    — builder sin callers'
-  solucion: 'Eliminar la constante si se confirma definitivamente sin uso, o conectarla
-    al path real si la intencion de diseno original sigue vigente. Decision de Luis
-    pendiente. DECIDIR JUNTO con F-031/B-46: si se aplica Opcion A (wiring Kappa real),
-    KAFKA_ENABLED deja de ser huerfana y pasa a gobernar el flag via AppConfig — la
-    eliminacion quedaria sin sustento'
+  evidencia: Constante KAFKA_ENABLED eliminada (SSOT env_vars.py), path Kappa no prioritario
+  solucion: Eliminar constante huerfana
   pruebas:
-  - 'verificacion: grep exhaustivo repetido tras cualquier cambio futuro relacionado
-    a Kafka enable/disable'
-  - 'verificacion: tras resolver F-031, repetir grep de KAFKA_ENABLED para confirmar
-    si ahora tiene consumidor y actualizar B-43 en consecuencia'
+  - 'verificacion: grep KAFKA_ENABLED -> 0 hits'
   adr_relacionado: null
-  riesgo_residual: Bajo — documentacion enganosa, sin efecto funcional real; acoplado
-    a la decision de F-031/B-46
-  fecha_cierre: null
+  riesgo_residual: Bajo
+  fecha_cierre: '2026-11-28'
   cadena:
     hallazgo:
       estado: HECHO
-      referencia: docs/audits/2026-08-08-streaming-canary-audit.md F-027
+      referencia: F-027
     backlog:
       estado: HECHO
-      referencia: B-43 en tracking.yaml
+      referencia: B-43
     adr:
       estado: NO_APLICA
-      referencia: limpieza/consistencia de documentacion, no cambio de contrato
     implementacion:
-      estado: PENDIENTE
-      referencia: 'decision de Luis: eliminar o conectar; acoplado a remediacion F-031
-
-        '
+      estado: HECHO
+      referencia: env_vars.py (commit atómico)
     tests:
-      estado: PENDIENTE
-      referencia: null
+      estado: HECHO
+      referencia: pytest (suite completa)
     ci:
-      estado: PENDIENTE
-      referencia: null
+      estado: HECHO
+      referencia: OK
     evidencia:
-      estado: PENDIENTE
-      referencia: null
+      estado: HECHO
+      referencia: grep KAFKA_ENABLED = 0
     cierre:
-      estado: PENDIENTE
-      referencia: null
+      estado: HECHO
+      referencia: 2026-11-28
 - id: B-44
   hallazgo_informe: F-028
   fase: F2
@@ -3342,6 +3325,57 @@ hallazgos:
   cadena:
     origen: PYSEC-2026-4403
     adr: ADR-0062
+- id: B-63
+  hallazgo_informe: 'Auditoría 2026-12-20 (#338, #348): trading.application importa ocm.runtime.guard'
+  fase: F4
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: CONFIRMADO
+  evidencia: 'grep: oms.py:94, engine.py:43, live_executor.py:49, bootstrap/composition_root.py:60 importan ExecutionGuard desde ocm.runtime.guard'
+  descripcion: 'Introducir ExecutionGuardPort en shared/contracts y que trading dependa del puerto (ADR-0063)'
+  cadena:
+    origen: '#348'
+    adr: ADR-0063
+- id: B-64
+  hallazgo_informe: 'Auditoría 2026-12-20 (#338): application importa ocm.observability y ocm.runtime.state'
+  fase: F4
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: CONFIRMADO
+  evidencia: 'grep: bind_pipeline/trace_consumer_event en 5 archivos de market_data.application; encode_redis_key en strategies/backfill.py:55'
+  descripcion: 'Decidir puerto de logging/tracing o ADR de cross-cutting aceptado; sacar encode_redis_key de application'
+  cadena:
+    origen: '#338'
+- id: B-65
+  hallazgo_informe: 'Auditoría 2026-12-20 (#343): puertos outbound con nombres casi duplicados'
+  fase: F2
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: PARCIALMENTE_CONFIRMADO
+  evidencia: 'ports/outbound/publisher.py sin clases (shim?); exchange.py contiene ExchangeAdapter(ABC) dentro de ports/'
+  descripcion: 'Un SSOT por puerto; decidir ubicación de ExchangeAdapter y destino de publisher.py'
+  cadena:
+    origen: '#343'
+- id: B-66
+  hallazgo_informe: 'Auditoría 2026-12-20 (#345): estado de ingestión en ocm/runtime/state'
+  fase: F4
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+  evidencia: 'ocm/runtime/state/{cursor_store,gap_store,gap_registry,lateness_calibration}.py; otro cursor_store en market_data/infrastructure/storage/iceberg'
+  descripcion: 'Verificar duplicación y capa propietaria según ADR-0007/0008'
+  cadena:
+    origen: '#345'
+- id: B-67
+  hallazgo_informe: 'Auditoría 2026-12-20 (#346): trading con risk/ y strategies/ en raíz y en domain/'
+  fase: F4
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+  evidencia: 'packages/trading/{risk/manager.py,domain/risk/,strategies/registry.py,domain/strategies/,engine.py}'
+  descripcion: 'Ubicación única o documentar la división como intencional'
+  cadena:
+    origen: '#346'
 - id: F-OCM-14
   hallazgo_informe: F-OCM-14
   fase: F2

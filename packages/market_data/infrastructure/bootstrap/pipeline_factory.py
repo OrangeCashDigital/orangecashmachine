@@ -230,7 +230,8 @@ class ConcretePipelineFactory:
             from market_data.infrastructure.kafka.producer import KafkaProducerAdapter
             from market_data.ports.outbound.kafka_producer import KafkaProducerPort
 
-            producer = KafkaProducerAdapter.from_env()
+            # AUD-12: la factory posee el producer creado aquí para que release() lo cierre al final del run.
+            producer = self._own(KafkaProducerAdapter.from_env())
             # cast: KafkaProducerAdapter satisface KafkaProducerPort estructuralmente.
             # mypy no infiere structural subtyping desde clases concretas — cast explicita
             # la intención sin ocultar bugs reales (el runtime verifica en uso).

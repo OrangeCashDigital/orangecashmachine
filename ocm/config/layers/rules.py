@@ -65,6 +65,7 @@ def apply_business_rules(cfg: "AppConfig") -> None:
         _rule_max_backfill_production,
         _rule_require_confirmation_in_prod,
         _rule_production_requires_kafka_publisher,
+        _rule_test_requires_explicit_broker_identity,
     ]
     for rule in _rules:
         rule(cfg)
@@ -191,4 +192,30 @@ def _rule_production_requires_kafka_publisher(cfg: "AppConfig") -> None:
                 "el fallback a NullOHLCVPublisher en producción (F-031)."
             ),
             fix="Setear integrations.kafka.enabled=true en env/production.yaml.",
+        )
+
+
+# Centinelas que desactivan el Broker Lock en KafkaGapPublisher (#296).
+# Copia local deliberada: ocm.config no debe importar de packages/.
+_BROKER_LOCK_SENTINELS = frozenset({"any", "production"})
+
+
+def _rule_test_requires_explicit_broker_identity(cfg: "AppConfig") -> None:
+    """
+    REGLA: en environment=test con Kafka habilitado, broker_identity no puede
+    ser un centinela ("any"/"production"): el Broker Lock quedaría desactivado
+    y un test podría escribir en el broker de producción (#296).
+    """
+    if cfg.environment.name != "test" or not cfg.integrations.kafka.enabled:
+        return
+    identity = cfg.integrations.kafka.broker_identity
+    if identity in _BROKER_LOCK_SENTINELS:
+        raise ConfigRuleViolation(
+            rule="TEST_REQUIRES_EXPLICIT_BROKER_IDENTITY",
+            message=(
+                f"integrations.kafka.broker_identity={identity!r} en environment=test "
+                "con kafka.enabled=true: el Broker Lock queda desactivado."
+            ),
+            fix="Setear broker_identity al cluster id real del broker de test "
+            "(OCM_TEST_KAFKA_CLUSTER_ID) en config/env/test.yaml.",
         )

@@ -154,8 +154,8 @@ F-OCM-01 — CRITICAL · CONTRADICCIÓN (audit 10-07 L98-130); D-OCM-01 (L306).
 ## Referencias
 
 - docs/architecture/decisions/ADR-0049-canonical-instrument-identity-g1.md (L3, L542, L555-562)
-- docs/audits/D19_HUMAN_DECISION_PACK_2026-09-30.md (L40, L836, L2270, L2291)
-- docs/audits/D19-01_INDUSTRY_BOW_ARCHITECTURE_REVIEW_2026-10-03.md (L3-11, L33-35, L167-169)
+- docs/audits/AUDIT_OCM_d19-human-decision-pack_2026-09-30.md (L40, L836, L2270, L2291)
+- docs/audits/AUDIT_OCM_d19-01-industry-bow-review_2026-10-03.md (L3-11, L33-35, L167-169)
 - docs/knowledge/KNOWLEDGE_BASE_CONTRACT.md (L5, L164-167)
 - docs/audits/AUDIT_OCM_high-impact-improvements_2026-10-07.md (L98-130, L306, L342)
 - docs/governance/AUDIT_PROTOCOL.md (§B L17-26, L105-107; §N L108-110)

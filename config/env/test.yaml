@@ -42,7 +42,7 @@ integrations:
   kafka:
     enabled: false
     topic_gaps: market.gaps.test
-    broker_identity: e2e-test-broker
+    broker_identity: ${oc.env:OCM_TEST_KAFKA_CLUSTER_ID,e2e-test-broker}
 
   postgres:
     enabled: false

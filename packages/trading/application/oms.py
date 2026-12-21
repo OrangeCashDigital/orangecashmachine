@@ -91,8 +91,8 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, Protocol, runtime_che
 
 from loguru import logger
 
-from ocm.runtime.guard import ExecutionGuard
 from shared.contracts.boundaries import (
+    ExecutionGuardPort,
     SignalProtocol,
 )  # DIP — execution depende de abstraccion
 from trading.application.freshness_enforcement import FreshnessBlockedError, FreshnessEnforcement
@@ -151,7 +151,7 @@ class OMS:
     risk_manager : RiskManager     — decide si la señal puede ejecutarse.
     executor     : OrderExecutor   — paper o live.
     portfolio    : PortfolioService — SSOT de posiciones.
-    guard        : ExecutionGuard, optional — kill switch.
+    guard        : ExecutionGuardPort, optional — kill switch.
     on_fill      : callable, optional — callback(order) al fill.
     on_reject    : callable, optional — callback(order) al rechazo.
     freshness_enforcement : FreshnessEnforcement, optional — execution gate
@@ -169,7 +169,7 @@ class OMS:
         risk_manager: RiskManager,
         executor: OrderExecutor,
         portfolio: "PortfolioService",
-        guard: Optional[ExecutionGuard] = None,
+        guard: Optional[ExecutionGuardPort] = None,
         on_fill: Optional[Callable[[Order], None]] = None,
         on_reject: Optional[Callable[[Order], None]] = None,
         freshness_enforcement: Optional[FreshnessEnforcement] = None,
@@ -242,7 +242,7 @@ class OMS:
                 return None
 
         # Validación de riesgo
-        decision = self._risk.validate(signal)
+        decision = self._risk.evaluate(signal)
         if decision.rejected:
             self._log.debug(
                 "Señal rechazada por riesgo | symbol={} reason={}",
@@ -473,7 +473,7 @@ class OMS:
     def get_order(self, order_id: str) -> Optional[Order]:
         return self._orders.get(order_id)
 
-    def validate_signal(self, signal: SignalProtocol) -> RiskDecision:
+    def evaluate_signal(self, signal: SignalProtocol) -> RiskDecision:
         """
         Expone la validación de riesgo como API pública del OMS.
 
@@ -485,7 +485,7 @@ class OMS:
         -------
         RiskDecision con campos: rejected (bool), reason (str), size_pct (float).
         """
-        return self._risk.validate(signal)
+        return self._risk.evaluate(signal)
 
     def summary(self) -> dict[str, Any]:
         with self._lock:
