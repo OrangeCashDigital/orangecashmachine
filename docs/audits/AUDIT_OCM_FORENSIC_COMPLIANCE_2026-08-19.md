@@ -71,7 +71,7 @@ Resultados factuales (EXISTENTE/PROPUESTO/INFERIDO/NO ENCONTRADO):
 | .pre-commit-config.yaml | EXISTENTE | ruff, format, gitleaks, readme-size-guard, import-linter, mypy-shared, ssot-enums, bandit, pytest-pre-push |
 | Terraform/Vault/Consul/Nomad/Packer/Boundary | NO ENCONTRADO | 0 matches en todo el repo |
 | OPA/Conftest/Semgrep/Sonar | NO ENCONTRADO | 0 matches |
-| CodeQL/Trivy | EXISTENTE | codeql.yml (semanal), trivy.yml (semanal) |
+| CodeQL/Trivy | EXISTENTE | codeql.yml (PR + schedule weekly), trivy.yml (PR + schedule weekly) |
 | systemd | DOCUMENTADO (sin units) | ADR-0022; `systemd_reinicia_correctamente: NO_VERIFICADO` |
 | Kubernetes/Helm | NO ENCONTRADO | solo menciones en comentarios |
 
@@ -158,7 +158,7 @@ policy:
 | **AST Guards** | invariantes estructurales de OCM (R11..R16): subprocess en domain, argparse en use_cases, getattr-default, scaffolding CLI, SILENT_PATHS, CycleRunResult | EXISTENTE (scripts + tests + backtest + jobs CI) |
 | **Semgrep** | APIs peligrosas/anti-patrones no estructurales | **NO RECOMENDADO** — Bandit+ruff+CodeQL+AST guards cubren el espacio real; añadirlo no resuelve un hueco |
 | **SonarQube** | complexity/duplication/maintainability | **NO RECOMENDADO** — duplica ruff+mypy+pytest+coverage sin valor marginal para single-host (F-PL-08) |
-| **CodeQL** | dataflow/taint/source→sink (lo que Semgrep/Bandit verían de forma limitada) | EXISTENTE (codeql.yml semanal, SARIF) |
+| **CodeQL** | dataflow/taint/source→sink (lo que Semgrep/Bandit verían de forma limitada) | EXISTENTE (codeql.yml PR + schedule weekly, SARIF) |
 | **Bandit** | APIs inseguras, secretos, subprocess en app | EXISTENTE (CI + pre-commit, -ll) |
 | **mypy/ruff/pytest** | tipos, estilo, comportamiento | EXISTENTE (gates CI) |
 
@@ -209,11 +209,11 @@ Diseño óptimo del pipeline (basado en lo REAL, sin ejecutar herramientas caras
 |---|---|---|---|
 | **PR-fast** | ruff, format, mypy, import-linter, ssot-enums, actionlint, shellcheck, gitleaks, yamllint | bajo (paralelo) | ✔ (jobs en ocm-ci + workflows satélite) |
 | **PR-required** | tests unit (fail_under 40), AST guards (R11..R16 + backtest), config-validation, engineering-health, bandit | medio | ✔ |
-| **PR-expensive** | integration (Kafka service container), CodeQL, Trivy | alto | ✔ (integration en ocm-ci; CodeQL/Trivy **semanal** — correcto: no correr en cada PR) |
-| **nightly** | CodeQL+Trivy completos, dependency-audit extendido, compliance-report, evidence-generación | alto | ✖ (no existe — recomendar agregar) |
+| **PR-expensive** | integration (Kafka service container), CodeQL, Trivy | alto | ✔ (integration en ocm-ci; CodeQL/Trivy **PR + schedule weekly** — ya corren en cada PR) |
+| **scheduled weekly (extendido)** | CodeQL+Trivy completos, dependency-audit extendido, compliance-report, evidence-generación | alto | PARCIAL (PR + schedule weekly ✔; extendido no verificado) |
 | **release** | Production Gate binario (F-PL-04) + compliance report firmado | medio | ✖ (check_production_gates.py ausente) |
 
-**Reglas de paralelización:** `architecture` + `engineering-health` como raíz fail-fast (ya), los demás dependientes en paralelo (ya). CodeQL/Trivy no deben moverse a cada PR (coste sin valor). La adición propuesta es el **nightly** con generación de compliance report y evidencia, y el **release** con el Production Gate binario.
+**Reglas de paralelización:** `architecture` + `engineering-health` como raíz fail-fast (ya), los demás dependientes en paralelo (ya). CodeQL/Trivy ya corren en PR + schedule weekly (corrección F-PLA-03). La adición propuesta es el **scheduled weekly** con generación de compliance report y evidencia, y el **release** con el Production Gate binario.
 
 ---
 
@@ -370,10 +370,10 @@ OCM CONSTITUTION
 | Gitleaks | EXISTENTE (workflow + pre-commit) | ✔ |
 | Bandit | EXISTENTE (CI + pre-commit, -ll) | ✔ |
 | **Semgrep** | NO ENCONTRADO | **Reevaluar** — la Constitution lo coloca en SECURITY; la auditoría FASE 5 recomendó no introducirlo por solapamiento con Bandit+CodeQL+AST. Si el propietario decide adoptarlo, debe justificarse con un patrón de seguridad real no cubierto y registrarse como ADR (no es una obligación de esta auditoría) |
-| CodeQL | EXISTENTE (semanal, SARIF) | ✔ |
+| CodeQL | EXISTENTE (PR + schedule weekly, SARIF) | ✔ |
 | uv.lock | EXISTENTE | ✔ (SSOT de deps) |
 | pip-audit | EXISTENTE (gate CI) | **FAIL** (F-PL-02) — necesario resolver |
-| Trivy | EXISTENTE (semanal, SARIF) | ✔ |
+| Trivy | EXISTENTE (PR + schedule weekly, SARIF) | ✔ |
 | Dependabot | EXISTENTE (semanal) | ✔ |
 | Ruff / mypy | EXISTENTE (gates CI) | ✔ |
 | **SonarQube** | NO ENCONTRADO | **Reevaluar** — la Constitution lo coloca en QUALITY; la auditoría FASE 5 lo desaconsejó (duplica ruff+mypy+pytest+coverage). Mismo criterio: decisión del propietario con ADR, no obligación de esta auditoría |
@@ -395,7 +395,7 @@ OCM CONSTITUTION
 Evolución (no reescritura), integrando la Constitution:
 
 ```
-CODE ──► import-linter (BC-NN) ──► AST Guards (R11..R16) ──► CodeQL/Trivy (semanal, SARIF)
+CODE ──► import-linter (BC-NN) ──► AST Guards (R11..R16) ──► CodeQL/Trivy (PR + schedule weekly, SARIF)
 INFRA ──► docker-compose config + Hadolint + test_docker_hardening (sin OPA/Conftest/Terraform)
                  │
                  ▼

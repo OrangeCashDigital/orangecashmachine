@@ -12,7 +12,7 @@ Interfaz SSOT (ADR-0003, enmendado 2026-08-03)
     trading   : ocm.config.schema.TradingConfig   — estrategia / capital / exchange.
     risk      : ocm.config.schema.RiskConfig      — límites de riesgo (AppConfig.risk).
     portfolio : PortfolioService ya ensamblado    — inyectado (BC-43/ADR-0006).
-    guard     : ExecutionGuard | None             — kill switch (obligatorio en live).
+    guard     : ExecutionGuardPort | None             — kill switch (obligatorio en live).
 
 Historial
 ---------
@@ -57,8 +57,7 @@ from trading.ports.outbound.transport import (
     OrderTransport,
 )
 
-from ocm.runtime.guard import ExecutionGuard
-from shared.contracts.boundaries import FeatureSource, FreshnessPort
+from shared.contracts.boundaries import ExecutionGuardPort, FeatureSource, FreshnessPort
 from shared.contracts.stream_identity import (
     StreamIdentityCatalog,
     StreamProvider,
@@ -381,7 +380,7 @@ class TradingCompositionRoot:
         trading: "TradingConfig",
         risk: Optional["AppRiskConfig"],
         portfolio: "PortfolioService",
-        guard: Optional[ExecutionGuard] = None,
+        guard: Optional[ExecutionGuardPort] = None,
         rebalance_port: Optional["RebalancePort"] = None,
         freshness_port: Optional["FreshnessPort"] = None,
         stream_catalog: Optional[StreamIdentityCatalog] = None,
@@ -457,7 +456,7 @@ class TradingCompositionRoot:
         if self._guard is None:
             raise ValueError(
                 "assemble_live: guard es obligatorio en live trading. "
-                "Sin ExecutionGuard no hay kill switch para capital real."
+                "Sin ExecutionGuardPort no hay kill switch para capital real."
             )
         if self._risk is None:
             raise ValueError(

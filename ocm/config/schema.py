@@ -209,18 +209,6 @@ class ExchangeConfig(StrictBaseModel):
     markets: MarketsConfig = Field(default_factory=MarketsConfig)
     resilience: ResilienceConfig = Field(default_factory=ResilienceConfig)
 
-    @model_validator(mode="before")
-    @classmethod
-    def resolve_credentials(cls, values: dict[str, Any]) -> dict[str, Any]:
-        """Resuelve credenciales desde env vars antes de instanciar el modelo."""
-        from ocm.config.credentials import resolve_exchange_credentials
-
-        name = str(values.get("name", "")).upper()
-        creds: dict[str, Any] = values.pop("credentials", {}) or {}
-        resolved = resolve_exchange_credentials(name, creds)
-        values.update(resolved)
-        return values
-
     @model_validator(mode="after")
     def validate_credentials(self) -> ExchangeConfig:
         """Valida credenciales según el entorno: error en prod, warning en dev.
@@ -285,21 +273,6 @@ class ExchangeConfig(StrictBaseModel):
     def has_futures(self) -> bool:
         """True si futures está habilitado y tiene símbolos."""
         return self.markets.futures.enabled and bool(self.markets.futures_symbols)
-
-    def ccxt_credentials(self) -> dict[str, Any]:
-        """Devuelve credenciales en el formato esperado por ccxt.
-
-        Returns:
-            Dict con ``apiKey``, ``secret``, ``enableRateLimit`` y opcionalmente ``password``.
-        """
-        creds: dict[str, Any] = {
-            "apiKey": self.api_key.get_secret_value(),
-            "secret": self.api_secret.get_secret_value(),
-            "enableRateLimit": self.enableRateLimit,
-        }
-        if self.requires_passphrase and self.has_passphrase:
-            creds["password"] = self.api_password.get_secret_value()
-        return creds
 
 
 class RetryPolicy(StrictBaseModel):
@@ -570,7 +543,8 @@ class KafkaConfig(StrictBaseModel):
     # consumer.py leen esa env var directamente, este campo no se usa en runtime real.
     bootstrap_servers: str = "kafka:9092"
     topic_gaps: str = "market.gaps"
-    cluster_id: str = "production-cluster-id"
+    # Cluster id real del broker (Broker Lock, solo con is_test_env=True).
+    # "production"/"any" son centinelas: lock desactivado (ver rules.py, #296).
     broker_identity: str = "production"
 
     # coerce_env_strings eliminado — ver RedisConfig (mismo principio). (DRY, SRP)

@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
+from functools import lru_cache
 from typing import Any, Final, cast
 
 from loguru import logger
@@ -51,6 +52,7 @@ from ocm.config.env_vars import is_known_non_structured_var
 from ocm.config.layers.coercion import (
     coerce_string as _coerce_string_canonical,
 )  # SSOT: BOOL_TRUE/BOOL_FALSE encapsulados en coerce_string
+from ocm.config.loader.exceptions import ConfigurationError
 
 # SSOT de este módulo para el prefijo y separador de env vars estructuradas.
 # Nota: OCM_PREFIX en env_vars.py es el prefijo genérico del proceso; este
@@ -60,7 +62,59 @@ _OCM_PREFIX: Final[str] = "OCM_"
 _SEPARATOR: Final[str] = "__"
 
 
-__all__ = ["apply_env_overrides"]
+class EnvOverrideError(ConfigurationError):
+    """Override OCM_* inválido que no es seguro ignorar (#293/#294).
+
+    Nunca incluye valores en el mensaje: solo nombres de variable.
+    """
+
+
+# Partes de path cuyo valor nunca se escribe en logs (#293).
+_SENSITIVE_TOKENS: Final[tuple[str, ...]] = (
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "key",
+    "passphrase",
+    "credential",
+)
+_REDACTED: Final[str] = "<redacted>"
+
+
+def _is_sensitive_path(parts: list[str]) -> bool:
+    """True si alguna parte del path sugiere un secreto."""
+    return any(tok in part for part in parts for tok in _SENSITIVE_TOKENS)
+
+
+@lru_cache(maxsize=1)
+def _known_sections() -> frozenset[str]:
+    """Secciones raíz válidas, derivadas del schema (SSOT, sin lista duplicada)."""
+    from ocm.config.schema import AppConfig  # lazy: evita ciclo de imports
+
+    return frozenset(AppConfig.model_fields)
+
+
+def _reject_if_dangerous(key: str, remainder: str, env: "Mapping[str, str]") -> None:
+    """Aborta si una variable OCM_* malformada no es seguro ignorarla (#294).
+
+    - Parece un override estructurado con un solo '_' (p. ej. OCM_SAFETY_DRY_RUN).
+    - En producción, cualquier OCM_* desconocida.
+    """
+    lowered = remainder.lower()
+    for section in sorted(_known_sections(), key=len, reverse=True):
+        if lowered.startswith(section + "_"):
+            raise EnvOverrideError(
+                f"{key}: parece un override estructurado con un solo '_'. "
+                f"Usar '__' como separador, p. ej. OCM_{section.upper()}__<CLAVE>."
+            )
+    if (env.get("OCM_ENV") or "").strip().lower() == "production":
+        raise EnvOverrideError(
+            f"{key}: variable OCM_* no reconocida en producción. Registrarla en env_vars.py o eliminarla del entorno."
+        )
+
+
+__all__ = ["apply_env_overrides", "EnvOverrideError"]
 
 
 def apply_env_overrides(
@@ -102,6 +156,7 @@ def apply_env_overrides(
             # en silencio en vez de generar un falso positivo de "malformada".
             if is_known_non_structured_var(key):
                 continue
+            _reject_if_dangerous(key, remainder, _env)
             skipped.append(key)
             logger.warning(
                 "config_l2_env_override | malformed_key={} "
@@ -119,10 +174,10 @@ def apply_env_overrides(
         node[parts[-1]] = value
 
         logger.debug(
-            "config_l2_env_override | applied key={} path={} value={!r}",
+            "config_l2_env_override | applied key={} path={} value={}",
             key,
             ".".join(parts),
-            value,
+            _REDACTED if _is_sensitive_path(parts) else repr(value),
         )
 
     if skipped:
