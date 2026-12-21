@@ -1,4 +1,5 @@
 """ExecutionGuard satisface ExecutionGuardPort (ADR-0063)."""
+
 from ocm.runtime.guard import ExecutionGuard
 from shared.contracts.boundaries import ExecutionGuardPort
 
