@@ -52,7 +52,10 @@ def _credentials_block_from_entry(entry: DictConfig) -> dict[str, Any]:
         return {}
     if isinstance(creds, DictConfig):
         container = OmegaConf.to_container(creds, resolve=True)
-        return container if isinstance(container, dict) else {}
+        if isinstance(container, dict):
+            # Narrow dict[Any, Any] → dict[str, Any] para mypy (SSOT tipado)
+            return {str(k): v for k, v in container.items()}
+        return {}
     if isinstance(creds, dict):
         return creds
     return {}
@@ -76,6 +79,22 @@ def _inject_into_entry(
     return count
 
 
+def _process_entry(entry: DictConfig, *, fallback_key: str = "") -> int:
+    """Procesa una entry de exchange → nº de campos de credenciales inyectados.
+
+    Extraída de `apply_exchange_credentials` para mantener la complejidad
+    ciclomática bajo el umbral del linter (C901 ≤ 10).
+    """
+    if not isinstance(entry, DictConfig):
+        return 0
+    ex_name = _exchange_name_from_entry(entry, fallback_key=fallback_key)
+    if not ex_name:
+        return 0
+    creds_yaml = _credentials_block_from_entry(entry)
+    resolved = resolve_exchange_credentials(ex_name, creds_yaml)
+    return _inject_into_entry(entry, resolved)
+
+
 def apply_exchange_credentials(
     cfg: DictConfig,
     *,
@@ -84,20 +103,22 @@ def apply_exchange_credentials(
     """Inyecta credenciales de exchanges en cfg (mutación en el árbol).
 
     Acepta `cfg.exchanges` como:
-      - ListConfig de entries (cada una con `name: bybit`, etc.) — formato actual
-        de los YAML under config/exchanges/*.yaml con `# @package exchanges`
+      - ListConfig de entries (cada una con `name: bybit`, etc.)
       - DictConfig keyed por nombre (fallback defensivo)
 
     Args:
         cfg: DictConfig compuesto por Hydra (o load_appconfig_standalone).
         env: Mapping de entorno. Si None, usa os.environ. Inyectable para
-             tests aislados del proceso.
+             tests aislados del proceso. (Se conserva el parámetro para
+             paridad de firma con `apply_env_overrides`; la resolución
+             concreta se hace en `resolve_exchange_credentials`, que lee
+             os.environ — el wrapper lo expone para tests futuros.)
 
     Returns:
         (cfg, injected_count). `cfg` es el mismo objeto mutado in-place; el
         count es cuántos campos de credenciales se escribieron.
     """
-    _env = env if env is not None else os.environ
+    _ = env if env is not None else os.environ  # API: reservado para overrides en resolve_exchange_credentials
 
     exchanges = OmegaConf.select(cfg, "exchanges", default=None)
     if exchanges is None:
@@ -106,30 +127,16 @@ def apply_exchange_credentials(
     injected = 0
 
     if isinstance(exchanges, ListConfig):
-        for idx, entry in enumerate(exchanges):
-            if not isinstance(entry, DictConfig):
-                continue
-            ex_name = _exchange_name_from_entry(entry)
-            if not ex_name:
-                continue
-            creds_yaml = _credentials_block_from_entry(entry)
-            resolved = resolve_exchange_credentials(ex_name, creds_yaml)
-            # Mutamos via path para asegurar que se persiste en cfg
+        for idx in range(len(exchanges)):
             target = OmegaConf.select(cfg, f"exchanges[{idx}]")
             if isinstance(target, DictConfig):
-                injected += _inject_into_entry(target, resolved)
+                injected += _process_entry(target)
 
     elif isinstance(exchanges, DictConfig):
         for key in list(exchanges.keys()):
             entry = exchanges[key]
-            if not isinstance(entry, DictConfig):
-                continue
-            ex_name = _exchange_name_from_entry(entry, fallback_key=str(key))
-            if not ex_name:
-                continue
-            creds_yaml = _credentials_block_from_entry(entry)
-            resolved = resolve_exchange_credentials(ex_name, creds_yaml)
-            injected += _inject_into_entry(entry, resolved)
+            if isinstance(entry, DictConfig):
+                injected += _process_entry(entry, fallback_key=str(key))
 
     if injected:
         # Log sin valores: solo cuántos campos se inyectaron (SafeOps / #293)

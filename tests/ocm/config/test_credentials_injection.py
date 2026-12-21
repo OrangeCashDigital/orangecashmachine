@@ -9,7 +9,6 @@ sin consultar os.environ.
 
 from __future__ import annotations
 
-import pytest
 from omegaconf import OmegaConf
 from pydantic import SecretStr
 
