@@ -91,8 +91,8 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, Protocol, runtime_che
 
 from loguru import logger
 
-from shared.contracts.boundaries import ExecutionGuardPort
 from shared.contracts.boundaries import (
+    ExecutionGuardPort,
     SignalProtocol,
 )  # DIP — execution depende de abstraccion
 from trading.application.freshness_enforcement import FreshnessBlockedError, FreshnessEnforcement

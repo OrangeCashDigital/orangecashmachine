@@ -57,8 +57,7 @@ from trading.ports.outbound.transport import (
     OrderTransport,
 )
 
-from shared.contracts.boundaries import ExecutionGuardPort
-from shared.contracts.boundaries import FeatureSource, FreshnessPort
+from shared.contracts.boundaries import ExecutionGuardPort, FeatureSource, FreshnessPort
 from shared.contracts.stream_identity import (
     StreamIdentityCatalog,
     StreamProvider,

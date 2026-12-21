@@ -40,8 +40,8 @@ from typing import Any, Optional, cast
 import polars as pl
 from loguru import logger
 
-from shared.contracts.boundaries import ExecutionGuardPort
 from shared.contracts.boundaries import (
+    ExecutionGuardPort,
     FeatureSource,
     SignalProtocol,
 )  # SSOT — unica definicion del contrato
