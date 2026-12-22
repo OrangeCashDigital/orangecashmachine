@@ -4,7 +4,8 @@
 # ==============================================================================
 # Configuración global de último recurso.
 #
-# env_resolver.py carga dotenv primero (override=False) y después resuelve:
+# Sin entorno explícito, env_resolver.py carga dotenv (override=False) y
+# después resuelve:
 #   1. explicit_env (CLI o hydra override)
 #   2. OCM_ENV (proceso o dotenv; variables ya definidas no se sobrescriben)
 #   3. settings.yaml → environment.default_env   ← este archivo
