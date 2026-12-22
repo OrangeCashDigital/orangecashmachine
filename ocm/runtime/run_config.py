@@ -23,8 +23,10 @@ Orden de resolución de ``debug``
 
 Orden de resolución de ``env``
 ------------------------------
+``resolve_env`` carga dotenv primero (sin sobrescribir variables ya definidas)
+y aplica:
 1. Argumento explícito (CLI / tests).
-2. ``OCM_ENV``.
+2. ``OCM_ENV`` (proceso o dotenv).
 3. ``settings.yaml → environment.default_env``.
 4. ``"development"`` (fallback final).
 

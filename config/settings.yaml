@@ -4,12 +4,14 @@
 # ==============================================================================
 # Configuración global de último recurso.
 #
-# env_resolver.py lee este archivo como cuarto nivel de la cascada:
+# env_resolver.py carga dotenv primero (override=False) y después resuelve:
 #   1. explicit_env (CLI o hydra override)
-#   2. OCM_ENV (variable de entorno)
-#   3. .env (dotenv)
-#   4. settings.yaml → environment.default_env   ← este archivo
-#   5. hardcode "development"
+#   2. OCM_ENV (proceso o dotenv; variables ya definidas no se sobrescriben)
+#   3. settings.yaml → environment.default_env   ← este archivo
+#   4. hardcode "development"
+#
+# settings.yaml NO se compone dentro de AppConfig; es solo el fallback de
+# selección de entorno.
 #
 # Mantener este archivo mínimo. No poner lógica de negocio aquí.
 # ==============================================================================

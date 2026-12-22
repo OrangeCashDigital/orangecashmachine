@@ -306,7 +306,11 @@ def load_appconfig_standalone(
     cada módulo se carga con _load_module() que aplica el patrón correcto.
 
     Orden de merge (mismo que config.yaml defaults):
-        base.yaml → módulos → env/{env}.yaml → settings.yaml
+        base.yaml → módulos → env/{env}.yaml
+
+    ``settings.yaml`` no forma parte del árbol de AppConfig: es únicamente el
+    fallback declarativo de ``environment.default_env`` para ``resolve_env``.
+    Incluirlo aquí introduciría una segunda composición distinta de Hydra.
 
     Args:
         env:            Entorno activo. Si None, resuelto desde ``OCM_ENV``.
@@ -356,10 +360,6 @@ def load_appconfig_standalone(
         cfg = OmegaConf.merge(cfg, OmegaConf.load(env_file))
     else:
         logger.debug("load_appconfig_standalone | env_file_missing={}", env_file)
-
-    settings_file = _dir / "settings.yaml"
-    if settings_file.exists():
-        cfg = OmegaConf.merge(cfg, OmegaConf.load(settings_file))
 
     _snapshot = write_snapshot if write_snapshot is not None else (_env == "production")
     logger.debug(
