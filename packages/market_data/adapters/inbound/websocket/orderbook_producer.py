@@ -176,9 +176,13 @@ class OrderBookKafkaProducer:
                     key=key,
                     headers=self._kappa_headers,
                 )
+            if t.elapsed_ms > 100:
+                self._log.bind(
+                    exchange=exchange, symbol=symbol, latency_ms=t.elapsed_ms
+                ).warning("orderbook_producer_slow_kafka_write")
             self._metrics.event_published(exchange=exchange)
             self._metrics.event_processed(exchange=exchange, latency_ms=t.elapsed_ms)
-            self._log.bind(exchange=exchange, symbol=symbol).debug(
+            self._log.bind(exchange=exchange, symbol=symbol).info(
                 "orderbook_snapshot_published | bids={} asks={}", len(bids), len(asks)
             )
         except Exception as exc:
@@ -232,9 +236,13 @@ class OrderBookKafkaProducer:
                     key=key,
                     headers=self._kappa_headers,
                 )
+            if t.elapsed_ms > 100:
+                self._log.bind(
+                    exchange=exchange, symbol=symbol, latency_ms=t.elapsed_ms
+                ).warning("orderbook_producer_slow_kafka_write")
             self._metrics.event_published(exchange=exchange)
             self._metrics.event_processed(exchange=exchange, latency_ms=t.elapsed_ms)
-            self._log.bind(exchange=exchange, symbol=symbol).debug(
+            self._log.bind(exchange=exchange, symbol=symbol).info(
                 "orderbook_delta_published | update_id={} bids={} asks={}", update_id, len(bids), len(asks)
             )
         except Exception as exc:
