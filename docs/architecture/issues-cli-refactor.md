@@ -57,3 +57,61 @@ Detectados al correr `pytest tests/architecture tests/architecture_linter -q --n
 - `git ls-files --error-unmatch apps/app/cli/core/output.py apps/app/cli/core/bootstrap.py` → sin salida (untracked)
 - `grep -n "def log_cycle_result" apps/app/cli/_bootstrap.py apps/app/cli/core/output.py` → 2 matches
 - `grep -n "import hydra" apps/app/cli/core/bootstrap.py` → match en l.16
+
+## CLI-5: 17 ruff errors de WIP de otras áreas (bloquean `ruff check .` global)
+
+Detectados tras cerrar el audit del linter. Ninguno es del audit — todos son
+WIP de CLI refactor y trading. `ruff check .` global falla con estos 17.
+
+### Área A — CLI refactor WIP (untracked nuevo)
+- `apps/app/bootstrap/composition_root.py:26:5` I001 import block unsorted
+- `apps/app/bootstrap/composition_root.py:51:9` I001 import block unsorted
+- Fix: `ruff check --fix apps/app/bootstrap/composition_root.py`
+
+### Área B — Trading WIP (M — modified)
+- `packages/trading/analytics/trade_tracker.py:38:1` I001 (import sort)
+- `packages/trading/analytics/trade_tracker.py:61:121` E501 (124 > 120)
+- `packages/trading/analytics/trade_tracker.py:99:22` **F821 `contextlib` undefined**
+  → agregar `import contextlib` (bug real)
+- `packages/trading/application/oms.py:278:17` SIM108 (ternary)
+- `packages/trading/infrastructure/kafka/trade_tracker_consumer.py:147:15` C901 (complexity 13 > 10)
+- `packages/trading/infrastructure/kafka/trade_tracker_consumer.py:207:13` SIM105 (contextlib.suppress)
+- `packages/trading/risk/manager.py:446:9` SIM102 (combine nested ifs)
+
+### Área C — Tests trading WIP (M/untracked)
+- `tests/trading/test_composition_root.py:34:54` F811 redefine `Signal` (duplicado)
+- `tests/trading/test_composition_root.py:314:15` **F821 `Price` undefined**
+- `tests/trading/test_composition_root.py:314:21` **F821 `Decimal` undefined**
+- `tests/trading/test_composition_root.py:315:19` **F821 `_NOW` undefined**
+- `tests/trading/test_dedupe_recovery.py:2:1` I001 (import sort)
+- `tests/trading/test_fill_sync_close_divergence.py:143:13` F811 redefine `snapshot`
+- `tests/trading/test_oms_submit_stale.py:56:121` E501 (138 > 120)
+- `tests/trading/test_risk_oms_integration.py:11:121` E501 (155 > 120)
+
+### Resumen
+- 17 errores totales
+- 4 fixables con `ruff --fix` (I001)
+- 3 fixables con `--unsafe-fixes` (SIM108/SIM105/SIM102)
+- 4 F821 (bugs reales — requieren import/definición)
+- 2 F811 (duplicados — eliminar uno)
+- 2 E501 (líneas largas)
+- 2 C901/I001 misceláneos
+
+### Impacto
+- `ruff check .` global → **falla** (exit 1)
+- CI gate `ruff check .` del PR del CLI refactor → **BLOQUEADO**
+- `pytest tests/architecture tests/architecture_linter` → **PASS** (331)
+- `lint-imports` → **PASS** (54/0)
+- `architecture_linter` → 9 PASS / 1 FAIL ARCH-004 (F3, gobernado)
+
+### Owner
+- CLI refactor (áreas A + C)
+- Trading (área B)
+
+### Cierre
+- Requerido antes de mergear el PR del CLI refactor
+- Ninguno bloquea el audit del linter ni los fixes CLI-1..4
+
+### Quick verify
+- `git ls-files --error-unmatch apps/app/bootstrap/composition_root.py tests/trading/test_dedupe_recovery.py tests/trading/test_oms_submit_stale.py tests/trading/test_risk_oms_integration.py` → sin salida (untracked, WIP)
+- `git diff --stat HEAD -- packages/trading/ tests/trading/` → modificados (WIP)
