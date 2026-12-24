@@ -16,6 +16,10 @@ from architecture_linter.models import Severity
 DEFAULT_CONFIG_PATH = Path("architecture_linter/architecture_linter.toml")
 
 
+class ConfigError(Exception):
+    """Configuración ausente o inválida."""
+
+
 @dataclass
 class LinterConfig:
     roots: list[str] = field(default_factory=lambda: ["packages", "shared", "apps", "ocm"])
@@ -37,16 +41,18 @@ class LinterConfig:
         return out
 
 
-def load_config(path: Path | None = None) -> LinterConfig:
-    cfg_path = path or DEFAULT_CONFIG_PATH
+def load_config(path: Path | None = None, root: Path | None = None) -> LinterConfig:
+    cfg_path = path or (root or Path(".")) / DEFAULT_CONFIG_PATH
     cfg = LinterConfig(config_path=cfg_path)
     if not cfg_path.is_file():
+        if path is not None:
+            raise ConfigError(f"no existe: {cfg_path}")
         return cfg
     try:
         with cfg_path.open("rb") as fh:
             data = tomllib.load(fh)
-    except (OSError, tomllib.TOMLDecodeError):
-        return cfg
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ConfigError(f"{cfg_path}: {exc}") from exc
 
     linter = data.get("linter", {})
     if isinstance(linter.get("roots"), list):

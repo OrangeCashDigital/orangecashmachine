@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import argparse
 import sys
+import traceback
 from pathlib import Path
 
-from architecture_linter.config import load_config
+from architecture_linter.config import ConfigError, load_config
 from architecture_linter.engine import LinterEngine, RepoContext
 from architecture_linter.models import Status
 from architecture_linter.reporters import render_human, render_json, render_sarif
@@ -34,42 +35,45 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _select_rules(requested: str | None, configured: list[str] | None) -> set[str] | None:
+    """Reglas a ejecutar (None = todas); una selección vacía o desconocida es un error."""
+    if requested is not None:
+        enabled = {r.strip() for r in requested.split(",") if r.strip()}
+    elif configured is not None:
+        enabled = set(configured)
+    else:
+        return None
+    if not enabled:
+        raise ConfigError("no se seleccionó ninguna regla.")
+    known = set(rule_ids())
+    if unknown := enabled - known:
+        raise ConfigError(
+            f"regla(s) desconocida(s): {', '.join(sorted(unknown))}. "
+            f"Reglas válidas: {', '.join(sorted(known))}."
+        )
+    return enabled
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    cfg = load_config(args.config)
-
-    enabled: set[str] | None = None
-    if args.rules:
-        enabled = {r.strip() for r in args.rules.split(",") if r.strip()}
-    elif cfg.enabled_rules:
-        enabled = set(cfg.enabled_rules)
-
-    # Un rule ID inexistente debe producir error explícito, no un PASS silencioso.
-    if enabled is not None:
-        known = set(rule_ids())
-        unknown = enabled - known
-        if unknown:
-            print(
-                f"ERROR: regla(s) desconocida(s): {', '.join(sorted(unknown))}. "
-                f"Reglas válidas: {', '.join(sorted(known))}.",
-                file=sys.stderr,
-            )
-            return 2
+    try:
+        cfg = load_config(args.config, args.root)
+        enabled = _select_rules(args.rules, cfg.enabled_rules)
+    except ConfigError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
     root = args.root.resolve()
-    ctx = RepoContext(
-        root=root,
-        roots=cfg.roots,
-        exclude_dirs=frozenset(cfg.exclude_dirs),
-    )
-
-    rules = build_rules(
-        enabled=enabled,
-        severity_overrides=cfg.severity_overrides,
-        allow=cfg.allow,
-    )
-    engine = LinterEngine(ctx)
-    results = engine.run(rules)
+    try:
+        ctx = RepoContext(root=root, roots=cfg.roots, exclude_dirs=frozenset(cfg.exclude_dirs))
+        if not ctx.files:
+            print("ERROR: no hay archivos Python que analizar.", file=sys.stderr)
+            return 2
+        rules = build_rules(enabled=enabled, severity_overrides=cfg.severity_overrides, allow=cfg.allow)
+        results = LinterEngine(ctx).run(rules)
+    except Exception:
+        traceback.print_exc()
+        return 2
 
     output: str
     if args.sarif:
