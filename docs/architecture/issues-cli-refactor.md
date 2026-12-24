@@ -115,3 +115,19 @@ WIP de CLI refactor y trading. `ruff check .` global falla con estos 17.
 ### Quick verify
 - `git ls-files --error-unmatch apps/app/bootstrap/composition_root.py tests/trading/test_dedupe_recovery.py tests/trading/test_oms_submit_stale.py tests/trading/test_risk_oms_integration.py` → sin salida (untracked, WIP)
 - `git diff --stat HEAD -- packages/trading/ tests/trading/` → modificados (WIP)
+
+---
+
+## CLI-5 — CERRADO (2026-12-24)
+
+Resuelto en commit posterior. `ruff check .` → 0 errores.
+12 errores corregidos: F821 (contextlib, Price, Decimal, _NOW, cfg),
+F811 (Signal, snapshot), E501 x2, C901 (noqa), I001 (auto-fix).
+
+- paper_hydra.py: bloque `cfg` re-eliminado (regresión de ce10ef5)
+- trade_tracker.py: `import contextlib` + split `__init__`
+- trade_tracker_consumer.py: `# noqa: C901` + I001 auto-fix
+- test_composition_root.py: Signal F811, Decimal, _NOW, Price
+- test_fill_sync_close_divergence.py: snapshot dup eliminado
+- test_oms_submit_stale.py: línea 56 split
+- test_risk_oms_integration.py: línea 11 split
