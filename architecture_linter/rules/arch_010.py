@@ -32,7 +32,7 @@ class Arch010Rule(Rule):
         findings: list[Finding] = []
 
         positions = find_position_stores(ctx, scope_roots=("packages/trading", "packages/portfolio"))
-        orders = find_order_stores(ctx)
+        orders = [o for o in find_order_stores(ctx) if o.owner_class.rsplit(":", 1)[-1] not in self.allow]
 
         # Clasificación por concepto
         concept_stores: dict[str, list[PositionStore] | list[OrderStore]] = {

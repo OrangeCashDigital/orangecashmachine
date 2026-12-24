@@ -19,6 +19,8 @@ exclude_dirs = [".venv", "__pycache__", ".git", ".pytest_cache"]
 # cada bounded context define su propio modelo de configuración/error/estado con
 # responsabilidades distintas (verificado manualmente; informe 2026-08-16).
 [linter.allow]
+# BacktestTransport: simula el exchange en backtest; no es un segundo dueño en vivo.
+"ARCH-010" = ["BacktestTransport"]
 "ARCH-007" = [
     "CompositionRoot",           # excepción por BC (ADR-0003)
     "RiskConfig",                # Hydra Structured Config ↔ Pydantic SSOT

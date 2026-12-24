@@ -506,3 +506,21 @@ def test_arch002_pass_consistent_semantics(make_repo) -> None:
         }
     )
     assert Arch002Rule().run(ctx).status == Status.PASS
+
+
+def test_arch010_allowlist_excludes_simulated_order_store(make_repo) -> None:
+    store = (
+        "class {}:\n"
+        "    def __init__(self):\n"
+        "        self._orders: dict[str, object] = {{}}\n"
+        "    def submit(self, key, order):\n"
+        "        self._orders[key] = order\n"
+    )
+    ctx = make_repo(
+        {
+            "packages/trading/application/oms.py": store.format("OMS"),
+            "packages/trading/adapters/outbound/backtest_transport.py": store.format("BacktestTransport"),
+        }
+    )
+    assert Arch010Rule().run(ctx).status == Status.FAIL
+    assert Arch010Rule(allow={"BacktestTransport"}).run(ctx).status == Status.PASS
