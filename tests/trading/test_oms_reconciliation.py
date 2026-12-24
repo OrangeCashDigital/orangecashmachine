@@ -46,7 +46,7 @@ class ControllableTransport(OrderTransport):
 def mocks():
     transport = ControllableTransport()
     risk = MagicMock()
-    risk.validate.return_value = MagicMock(rejected=False, size_pct=0.1)
+    risk.evaluate.return_value = MagicMock(rejected=False, size_pct=0.1)
 
     portfolio = MagicMock()
     portfolio.snapshot.return_value = MagicMock(positions=[])

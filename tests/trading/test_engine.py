@@ -92,7 +92,7 @@ class _RecordingOMS:
             return result
         return _FakeOrder()
 
-    def validate_signal(self, sig: object) -> object:
+    def evaluate_signal(self, sig: object) -> object:
         return object()
 
     def summary(self) -> dict[str, int]:

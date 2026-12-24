@@ -24,7 +24,7 @@ from dataclasses import dataclass
 # ===========================================================================
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Candle:
     """
     Una vela OHLCV — unidad atómica de datos de mercado.
@@ -56,6 +56,22 @@ class Candle:
     low: float
     close: float
     volume: float
+
+    # ----------------------------------------------------------
+    # Ordenación (por timestamp — criterio canónico de series temporales)
+    # ----------------------------------------------------------
+
+    def __lt__(self, other: "Candle") -> bool:
+        """
+        Ordenación cronológica por timestamp_ms.
+
+        Permite `sorted(candles)` y comparaciones directas entre velas.
+        El criterio es puramente temporal; dos velas con el mismo
+        timestamp_ms se consideran equivalentes a efectos de orden.
+        """
+        if not isinstance(other, Candle):
+            return NotImplemented
+        return self.timestamp_ms < other.timestamp_ms
 
     # ----------------------------------------------------------
     # Domain invariants

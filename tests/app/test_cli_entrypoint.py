@@ -98,6 +98,20 @@ def _patch_assemble(monkeypatch, calls: list) -> None:
     )
 
 
+def _patch_orchestrator_factory_spy(monkeypatch, captured_factories: list[object]) -> None:
+    """Espía el constructor real; NO sustituye la lógica validada."""
+    from market_data.application.use_cases import pipeline_orchestrator
+
+    real_orchestrator = pipeline_orchestrator.PipelineOrchestrator
+
+    class _FactorySpyOrchestrator(real_orchestrator):
+        def __init__(self, *, factory) -> None:
+            captured_factories.append(factory)
+            super().__init__(factory=factory)
+
+    monkeypatch.setattr(pipeline_orchestrator, "PipelineOrchestrator", _FactorySpyOrchestrator)
+
+
 def test_run_returns_1_without_symbols_and_uses_composition_root(monkeypatch) -> None:
     """Sin símbolos no hay corridas → exit 1, pero assemble se usa igualmente."""
     from app.cli.entrypoint import run
@@ -116,7 +130,10 @@ def test_run_returns_0_with_symbols_and_injects_factory(monkeypatch) -> None:
 
     ctx = _build_context(with_symbols=True)
     calls: list = []
+    captured_factories: list[object] = []
     _patch_assemble(monkeypatch, calls)
+    _patch_orchestrator_factory_spy(monkeypatch, captured_factories)
 
     assert run(ctx) == 0
     assert calls == [ctx.app_config]
+    assert captured_factories == [_StubRoot.factory]

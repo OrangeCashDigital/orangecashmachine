@@ -55,7 +55,7 @@ import dataclasses
 import json
 import time
 from collections.abc import Callable
-from typing import Optional
+from typing import Any, Optional
 
 from aiokafka import AIOKafkaProducer
 from loguru import logger
@@ -96,13 +96,15 @@ class KafkaGapPublisher:
 
     def __init__(
         self,
-        bootstrap_servers: str,
+        bootstrap_servers: str = "",
         topic: str = _DEFAULT_TOPIC,
         headers: Optional[dict[str, str]] = None,
         is_test_env: bool = False,
         on_failure: Optional[Callable[[Exception, GapEvent], None]] = None,
         metrics: Optional[GapPublisherMetricsPort] = None,
         broker_identity: str = "production",
+        *,
+        producer: Any = None,
     ) -> None:
         self._bootstrap_servers = bootstrap_servers
         self._topic = topic
@@ -111,6 +113,9 @@ class KafkaGapPublisher:
         self._on_failure = on_failure
         self._metrics = metrics or NullGapPublisherMetrics()
         self._broker_identity = broker_identity
+        # AUD-12: producer compartido inyectado por el composition root.
+        # Si es None, creamos uno propio (legacy path, backward-compat tests).
+        self._injected_producer = producer
         self._producer: AIOKafkaProducer | None = None
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
@@ -121,7 +126,21 @@ class KafkaGapPublisher:
 
         Fail-fast: si el broker no está disponible o la configuración
         de test no es segura, lanza inmediatamente.
+
+        AUD-12: si el composition root inyectó un producer compartido,
+        lo adoptamos y NO hacemos validación de broker ni creación propia
+        (el runtime dueño ya lo hizo cuando arrancó su producer).
         """
+        # AUD-12: early-return ANTES de tocar bootstrap_servers/admin.
+        if self._injected_producer is not None:
+            self._producer = self._injected_producer
+            logger.info(
+                "[kafka-gap-publisher] started (shared producer) | topic={} headers={}",
+                self._topic,
+                self._headers,
+            )
+            return
+
         # 1. Validación de tópico (fail-closed)
         if self._is_test_env and not self._topic.endswith(".test"):
             raise ValueError(
@@ -130,25 +149,20 @@ class KafkaGapPublisher:
             )
 
         # 2. Verificación activa de identidad del broker (Evidencia de aislamiento)
-        # Usamos AIOKafkaAdminClient para consultar la metadata del clúster.
         from aiokafka.admin import AIOKafkaAdminClient
         from aiokafka.protocol.metadata import MetadataRequest
 
+        cluster_id = None
         admin = AIOKafkaAdminClient(bootstrap_servers=self._bootstrap_servers)
         try:
             await admin.start()
-            # Enviar petición de metadatos para obtener la respuesta completa, que contiene cluster_id.
             response = await admin._send_request(MetadataRequest([]))
             cluster_id = getattr(response, "cluster_id", None)
 
             if self._is_test_env:
                 if cluster_id is None:
                     raise ValueError("[kafka-gap-publisher] No se pudo obtener el Cluster ID del broker dedicado.")
-
-                # Registramos el Cluster ID real para auditoría forense.
                 logger.info("[kafka-gap-publisher] Verificando broker dedicado | cluster_id={}", cluster_id)
-
-                # Si se configuró una identidad esperada específica, validarla (Broker Lock).
                 if self._broker_identity not in ("any", "production") and cluster_id != self._broker_identity:
                     raise ValueError(
                         f"[kafka-gap-publisher] Broker identity mismatch! "
@@ -175,11 +189,18 @@ class KafkaGapPublisher:
             self._bootstrap_servers,
             self._topic,
             self._headers,
-            cluster_id if "cluster_id" in locals() else "unknown",
+            cluster_id if cluster_id is not None else "unknown",
         )
 
     async def stop(self) -> None:
-        """Flush y cierra el producer limpiamente."""
+        """Flush y cierra el producer limpiamente.
+
+        AUD-12: si el producer es inyectado (compartido), NO lo cerramos
+        — su lifecycle pertenece al runtime dueño.
+        """
+        if self._injected_producer is not None:
+            logger.info("[kafka-gap-publisher] stopped (shared producer not owned)")
+            return
         if self._producer is not None:
             await self._producer.stop()
             logger.info("[kafka-gap-publisher] stopped.")

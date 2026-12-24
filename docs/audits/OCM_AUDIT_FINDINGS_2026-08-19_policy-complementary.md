@@ -23,7 +23,7 @@ Deduplicación (regla §H):
 - F-PLC-04: AST Guards **SÍ pueden** ser una policy layer formal, pero requieren Rule ID, ownership, evidencia, waivers, expiración, historial, reporting — hoy son scripts + tests sin metadatos normativos.
 - F-PLC-05: Policy Registry YAML (extensión de tracking.yaml) es **viable y recomendado**; M1..M20 se extienden naturalmente a M21..M25 (tests obligatorios, enforcement, dead rules, waivers expirados, ADR huérfanos).
 - F-PLC-06: Threat model IA — solo **CodeQL + import-linter + Policy Registry hash** detectan Caso B (código+guard); Caso C (código+CI) requiere branch protection; Caso D/E (excepciones/docs) requieren ADR ownership + M24/M25; Caso F (vuln invisible a tests) detecta Trivy/CodeQL.
-- F-PLC-07: CI/Policy Gate óptimo — FAST LOCAL → ARCHITECTURE → SECURITY → QUALITY → SUPPLY CHAIN → POLICY GATE → CD. CodeQL/Trivy **nightly**, no PR.
+- F-PLC-07: CI/Policy Gate óptimo — FAST LOCAL → ARCHITECTURE → SECURITY → QUALITY → SUPPLY CHAIN → POLICY GATE → CD. CodeQL/Trivy en **PR + schedule weekly** (corrección F-PLA-03).
 - F-PLC-08: SonarQube en OrangeHouse **operacionalmente inviable** (DB, backup, auth, updates, superficie ataque, maintenance) sin beneficio marginal; Semgrep **sí viable** (CLI-only, sin servidor, coste ~0).
 - F-PLC-09: HashiCorp/OPA/Conftest — ausencia **no afecta** a la policy layer propuesta; Terraform solo si multi-host; OPA/Conftest solo si hay Rego policies (no hay).
 - F-PLC-10: CD/Delivery — Policy Layer debe ejecutarse **antes de crear el artefacto** (Policy Gate) y **antes del deploy** (CD Gate); rollback no requiere re-ejecutar policy (artifact SHA ya validado).
@@ -75,7 +75,7 @@ Source: FASE 4.1, 4.2 del informe complementario
 
 Evidence:
 - **Semgrep vs Bandit**: Bandit 51 Low (B101=25 assert, B110=17 try/except/pass, B311=3 random, B607=2 partial path, B603=2 subprocess, B404=2 subprocess) — **0 Medium/High**. Bandit NO detecta: imports prohibidos cross-layer, llamadas a APIs deprecated, os.environ directo, crypto inseguro pattern, logging secrets, subprocess fuera de infra.
-- **Semgrep vs CodeQL**: CodeQL semanal, dataflow/taint excelente, PERO: triage manual, no corre en PR (coste), reglas custom CodeQL requierenQL expertise. Semgrep: CLI instantáneo, YAML rules, corre en PR/local, reglas de arquitectura expresables en 5 min.
+- **Semgrep vs CodeQL**: CodeQL PR + schedule weekly, dataflow/taint excelente, PERO: triage manual, no corre en PR (coste), reglas custom CodeQL requieren QL expertise. Semgrep: CLI instantáneo, YAML rules, corre en PR/local, reglas de arquitectura expresables en 5 min.
 - **Semgrep vs import-linter**: import-linter = grafo estático de módulos. **NO ve**: imports lazy (E402 en apps/cli), function-level imports, attribute access (`mod.attr`), patterns like `os.environ['X']`, `subprocess.run()`, `logging.info(secret)`, `hashlib.md5()`, `random.random()` en contexto crypto.
 - **Semgrep vs AST Guards**: AST Guards (R11..R16) = 6 reglas hardcodeadas en Python AST. Semgrep = **reglas declarativas YAML**, extensibles por cualquier ingeniero, versionadas en registry, sin deploy de código Python.
 
@@ -255,7 +255,7 @@ Evaluación de 6 casos de captura por agente IA:
 | **C** | Agente cambia código + **CI** para eliminar gate | **Branch protection** (required status checks) + **workflow file review** | Requiere GitHub branch protection rules (no en repo hoy) |
 | **D** | Agente agrega excepción a una regla (waiver) | **M24** (waiver requiere ADR + expiración) + **M25** (ADR huérfano) | Requiere M24/M25 implementados |
 | **E** | Agente modifica tracking/ADR/docs para aparentar cumplimiento | **Policy Registry hash** + **audit_validator M6/M9** (refs deben existir) + **evidencia firmada** | Requiere hash de registry + tracking en artifact CI |
-| **F** | Agente introduce vuln que tests funcionales no detectan | **Trivy** (fs scan CRITICAL/HIGH) + **CodeQL** (dataflow taint) + **pip-audit** (deps) | Ya cubierto (CodeQL semanal, Trivy semanal, pip-audit PR) |
+| **F** | Agente introduce vuln que tests funcionales no detectan | **Trivy** (fs scan CRITICAL/HIGH) + **CodeQL** (dataflow taint) + **pip-audit** (deps) | Ya cubierto (CodeQL/Trivy PR + schedule weekly, pip-audit PR) |
 
 **Conclusiones**:
 1. **Ninguna herramienta individual** detecta todos los casos.
@@ -294,7 +294,7 @@ Source: FASE 10 del informe complementario
 
 Evidence:
 - **Jobs actuales (ocm-ci.yml)**: architecture (import-linter) → engineering-health → app-guard → domain-guard → trading-guards → unit-tests → security (bandit -ll) → integration-tests → config-validation → quality (ruff/mypy/ssot/pip-audit).
-- **Satélites**: codeql (semanal), trivy (semanal), gitleaks (PR), actionlint, docker-lint, shellcheck, yamllint, ocm-cd (placeholder).
+- **Satélites**: codeql (PR + schedule weekly), trivy (PR + schedule weekly), gitleaks (PR), actionlint, docker-lint, shellcheck, yamllint, ocm-cd (placeholder).
 - **Problema**: orden actual mezcla arquitectura (import-linter) con calidad (ruff/mypy) y seguridad (bandit) sin etapa explícita "POLICY GATE" que aglutine decisiones binarias.
 - **Diseño propuesto**:
 
@@ -307,12 +307,12 @@ Evidence:
 | **SUPPLY CHAIN** | pip-audit (con ignores risk-accept), Trivy fs (CRITICAL/HIGH) | SÍ | PR (paralelo, <3 min) | NO |
 | **POLICY GATE** | engineering_health + audit_validator (M1..M25) + registry hash verify | **SÍ (binario)** | PR (serial, <1 min) | NO |
 | **EXPENSIVE/PR** | integration-tests (Kafka) | SÍ (opcional: solo si código trading/portfolio tocado) | PR (bajo label) | SÍ (service container) |
-| **NIGHTLY** | CodeQL full, Trivy full, dependency-audit extendido, compliance-report, evidence-gen | NO (report only) | schedule 04:00 | SÍ (CodeQL/Trivy) |
+| **SCHEDULED WEEKLY** | CodeQL full, Trivy full, dependency-audit extendido, compliance-report, evidence-gen | NO (report only) | schedule 04:00 | SÍ (CodeQL/Trivy) |
 | **RELEASE** | check_production_gates.py (F-PL-04) + compliance report firmado | **SÍ (binario)** | tag/manual | NO |
 
 Impact:
 - Reordenar CI añade claridad normativa: Policy Gate = veredicto único PASS/FAIL sobre TODAS las reglas (registry).
-- CodeQL/Trivy nightly ahorra ~15 min/PR sin perder cobertura (semanal ya existe).
+- CodeQL/Trivy en PR + schedule weekly ya cubren la cobertura sin añadir coste por PR.
 - check_production_gates.py (F-PL-04) es el gate de release real.
 
 Required human decision:

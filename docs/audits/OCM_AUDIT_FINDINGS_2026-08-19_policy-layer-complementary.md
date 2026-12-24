@@ -96,7 +96,7 @@ Traceability:
 
 ---
 
-## F-PLA-03 — CodeQL se ejecuta en PR (no solo semanal): corrección a F-PL-08
+## F-PLA-03 — CodeQL se ejecuta en PR (no solo con job programado): corrección a F-PL-08
 
 Severity: MEDIUM
 Status: OPEN
@@ -106,9 +106,9 @@ Source: .github/workflows/codeql.yml
 
 Evidence:
 - `.github/workflows/codeql.yml` triggers: `push: branches: ["main"]` + `pull_request: branches: ["main"]` + `schedule: cron '23 4 * * 1'`
-- Es decir: CodeQL corre en **cada push/PR a main** Y push/PR + weekly — no solo semanal como afirmó la auditoría previa ("CodeQL semanal", F-PL-08)
+- Es decir: CodeQL corre en **cada push/PR a main** Y schedule weekly — no solo con job programado como afirmó la auditoría previa ("CodeQL solo con job programado", F-PL-08)
 - build-mode: none (sin compilación) → análisis de dataflow disponible en PR
-- Trivy: `.github/workflows/trivy.yml` triggers push + PR + schedule semanal — igualmente en PR
+- Trivy: `.github/workflows/trivy.yml` triggers push + PR + schedule weekly — igualmente en PR
 
 Impact:
 - La cobertura real de CodeQL/Trivy es **mejor** de lo que F-PL-08 declaró. Esto refuerza el argumento de que Semgrep no es necesario para seguridad (CodeQL en PR + dataflow).
@@ -118,7 +118,7 @@ Required human decision:
 - D-PLA-03: Ninguna acción (corrección documental); confirmar que CodeQL/Trivy en PR es la decisión correcta de coste.
 
 Recommended remediation:
-- Mantener CodeQL/Trivy en PR + weekly. No mover a solo-nightly (evidencia: ya en PR).
+- Mantener CodeQL/Trivy en PR + schedule weekly. No mover a un único job programado (evidencia: ya en PR).
 
 Verification required:
 - `git log --oneline -1 -- .github/workflows/codeql.yml` → confirmar triggers.

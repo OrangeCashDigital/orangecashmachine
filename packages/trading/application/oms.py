@@ -242,7 +242,7 @@ class OMS:
                 return None
 
         # Validación de riesgo
-        decision = self._risk.validate(signal)
+        decision = self._risk.evaluate(signal)
         if decision.rejected:
             self._log.debug(
                 "Señal rechazada por riesgo | symbol={} reason={}",
@@ -473,7 +473,7 @@ class OMS:
     def get_order(self, order_id: str) -> Optional[Order]:
         return self._orders.get(order_id)
 
-    def validate_signal(self, signal: SignalProtocol) -> RiskDecision:
+    def evaluate_signal(self, signal: SignalProtocol) -> RiskDecision:
         """
         Expone la validación de riesgo como API pública del OMS.
 
@@ -485,7 +485,7 @@ class OMS:
         -------
         RiskDecision con campos: rejected (bool), reason (str), size_pct (float).
         """
-        return self._risk.validate(signal)
+        return self._risk.evaluate(signal)
 
     def summary(self) -> dict[str, Any]:
         with self._lock:

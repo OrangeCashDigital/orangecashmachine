@@ -415,7 +415,9 @@ jobs:
         # 23.0.1, migración 19→23 planificada, tracking B-61). Modo ENTORNO real (sin ruta):
         # 'pip-audit .' resuelve con pip-resolve e ignora override-dependencies de uv
         # (falso positivo multidict 6.7.1). Retirar el ignore al migrar pyarrow>=23.0.1.
-        run: uv run pip-audit --ignore-vuln PYSEC-2026-113
+        # Risk-accept orjson 3.11.9 (PYSEC-2026-4403/4405/4406; sin parche; ADR-0062,
+        # tracking B-62). Retirar los tres ignores al existir version corregida.
+        run: uv run pip-audit --ignore-vuln PYSEC-2026-113 --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
 
       - name: Vulture dead code detection (non-blocking)
         # B-48/B-54: dead code detection. Non-blocking until baseline is clean.

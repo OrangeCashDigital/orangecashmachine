@@ -6,9 +6,13 @@ todo lo registrado, ser idempotente y no propagar fallos de cierre.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import pytest
 from market_data.infrastructure.bootstrap.pipeline_factory import (
     ConcretePipelineFactory,
 )
+from market_data.infrastructure.kafka.producer import KafkaProducerAdapter
 
 
 class _FakeAdapter:
@@ -68,3 +72,19 @@ def test_own_registers_the_adapter() -> None:
 
     assert factory._own(adapter) is adapter
     assert factory._owned == [adapter]
+
+
+async def test_kafka_publisher_producer_is_owned_and_released(monkeypatch: pytest.MonkeyPatch) -> None:
+    producer = _FakeAdapter()
+    monkeypatch.setattr(KafkaProducerAdapter, "from_env", classmethod(lambda cls: producer))
+    factory = _factory()
+    factory._cfg = SimpleNamespace(integrations=SimpleNamespace(kafka=SimpleNamespace(enabled=True)))
+
+    publisher = factory._build_kafka_publisher()
+
+    assert publisher is not None
+    assert factory._owned == [producer]
+
+    await factory.release()
+
+    assert producer.close_calls == 1

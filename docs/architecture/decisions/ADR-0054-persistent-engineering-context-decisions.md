@@ -30,7 +30,7 @@ reversible donde sea posible, sin infraestructura prematura.
 Evidencia de partida (verificable en repo): `policies/registry.yaml` (R2..R8
 con `adr: null`), ADR-0045 (CX-14, CX-15/CX-16 enrutados a gate humano),
 ADR-0046 (H3-H9, H3-H10, H3-H12), ADR-0049 (bloque de estado D20b),
-`docs/audits/D19_HUMAN_DECISION_PACK_2026-09-30.md` y
+`docs/audits/AUDIT_OCM_d19-human-decision-pack_2026-09-30.md` y
 `docs/audits/AUDIT_OCM_high-impact-improvements_2026-10-07.md` (F-OCM-01/D-OCM-01).
 
 ## Decisiones humanas cerradas
@@ -311,7 +311,7 @@ Rationale (research gate + CTX-1 + consolidación: evidencia mínima suficiente)
    ↓
 Evidence (policies/registry.yaml R2..R8; ADR-0045 CX-14/CX-15/CX-16;
           ADR-0046 H3-H9/H3-H10/H3-H12; ADR-0049 §estado D20b;
-          D19_HUMAN_DECISION_PACK_2026-09-30.md; AUDIT_OCM…2026-10-07.md F-OCM-01/D-OCM-01)
+          AUDIT_OCM_d19-human-decision-pack_2026-09-30.md; AUDIT_OCM_high-impact-improvements_2026-10-07.md F-OCM-01/D-OCM-01)
    ↓
 Affected Governance / ADR (ADR-0045, ADR-0046, ADR-0049, AGENTS.md, governance)
 ```
@@ -324,7 +324,7 @@ No se crean enlaces de trazabilidad cuya fuente no existe.
 - ADRs relacionados: ADR-0045 (CX-14/CX-15/CX-16), ADR-0046 (H3-H9/H3-H10/H3-H12),
   ADR-0049 (estado D20b), ADR-0032 (revisión humana de cambios)
 - Auditoría: `docs/audits/AUDIT_OCM_high-impact-improvements_2026-10-07.md` (F-OCM-01, D-OCM-01)
-- Decisiones D19: `docs/audits/D19_HUMAN_DECISION_PACK_2026-09-30.md`
+- Decisiones D19: `docs/audits/AUDIT_OCM_d19-human-decision-pack_2026-09-30.md`
 - Governance: `AGENTS.md`, `docs/architecture/GOVERNANCE.md`
 
 ## Registro de aceptación documental

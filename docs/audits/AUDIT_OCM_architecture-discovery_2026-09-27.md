@@ -85,7 +85,7 @@ orangecashmachine/
 ├── policies/            → registry.yaml, evidence.json (sha256 pins), semgrep/
 ├── docs/                → architecture (47 ADRs + template), governance, plans, knowledge, audits/
 ├── data_platform/       → DATOS (iceberg_warehouse bronze/silver/gold, quality) — no código
-├── .github/workflows/   → 11 workflows (ocm-ci, ocm-cd, nightly, codeql, trivy…)
+├── .github/workflows/   → 11 workflows (ocm-ci, ocm-cd, scheduled, codeql, trivy…)
 ├── Dockerfile · docker-compose{,.override}.yml · run.sh · .pre-commit-config.yaml
 ```
 

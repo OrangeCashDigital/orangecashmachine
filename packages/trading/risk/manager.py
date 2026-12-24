@@ -143,9 +143,9 @@ class RiskManager:
     # Public API
     # ------------------------------------------------------------------
 
-    def validate(self, signal: SignalProtocol) -> RiskDecision:
+    def evaluate(self, signal: SignalProtocol) -> RiskDecision:
         """
-        Valida una señal. Retorna RiskDecision — nunca lanza.
+        Evalua una señal. Retorna RiskDecision — nunca lanza.
 
         Checks en orden (fail-fast):
           1. Sistema no halteado
@@ -159,7 +159,7 @@ class RiskManager:
         try:
             return self._validate_internal(signal)
         except Exception as exc:
-            self._log.error("validate: error inesperado | error={}", exc)
+            self._log.error("evaluate: error inesperado | error={}", exc)
             return RiskDecision(approved=False, reason=f"internal_error:{exc}")
 
     def record_open(self) -> None:
