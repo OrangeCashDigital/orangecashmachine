@@ -186,16 +186,12 @@ def main(argv: list[str] | None = None) -> int:
         params.dry_run,
     )
 
-    # Fase 3: ensamblar PortfolioService vía CompositionRoot en vez de
-    # dejar que execute_paper.py lo construya a mano. capital_usd_override
-    # no aplica aquí — config.portfolio.capital_usd ya es la fuente de
-    # verdad para paper trading (sin el matiz SafeOps de live_hydra.py).
-    from portfolio.bootstrap.composition_root import (
-        CompositionRoot as PortfolioCompositionRoot,
-    )
-
+    # Construcción inyectada desde CompositionRoot
+    from portfolio.bootstrap.composition_root import CompositionRoot as PortfolioCompositionRoot
+    
     portfolio_root = PortfolioCompositionRoot.assemble(config)
-
+    
+    # Ejecución
     from app.use_cases.execute_paper import execute
 
     try:
