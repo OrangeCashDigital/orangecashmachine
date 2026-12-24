@@ -29,6 +29,7 @@ class RepoContext:
         exclude_dirs: frozenset[str] = frozenset({".venv", "__pycache__", ".git"}),
     ) -> None:
         self.root = root
+        self.exclude_dirs = exclude_dirs
         self.roots = roots or ["packages", "shared", "apps", "ocm"]
         self._modules: dict[Path, ModuleInfo] = {}
         self._text_cache: dict[Path, str] = {}
@@ -43,7 +44,7 @@ class RepoContext:
             base_path = self.root / base
             if not base_path.is_dir():
                 continue
-            for p in iter_py_files(base_path):
+            for p in iter_py_files(base_path, self.exclude_dirs):
                 self.files.append(p)
                 info = analyze_module(p)
                 self._modules[p] = info
@@ -75,13 +76,6 @@ class RepoContext:
                         ret = _annotation_plain(node.returns)
                         if ret and "dict[" in ret and any(v in ret for v in ("float", "Decimal")):
                             self._dict_returns.append((p, node.name, node.lineno, ret))
-                elif isinstance(node, ast.Assign):
-                    for t in node.targets:
-                        if isinstance(t, ast.Name):
-                            self._ref_index[t.id].append((p, node.lineno))
-                elif isinstance(node, ast.AnnAssign):
-                    if isinstance(node.target, ast.Name):
-                        self._ref_index[node.target.id].append((p, node.lineno))
                 elif isinstance(node, ast.Import):
                     for alias in node.names:
                         base = alias.asname or alias.name.split(".")[0]
@@ -89,19 +83,22 @@ class RepoContext:
                 elif isinstance(node, ast.ImportFrom):
                     for alias in node.names:
                         self._ref_index[alias.name].append((p, node.lineno))
-                    ann_nodes = []
-                    if isinstance(node, ast.AnnAssign) and node.annotation is not None:
-                        ann_nodes.append(node.annotation)
-                    elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                        if node.returns is not None:
-                            ann_nodes.append(node.returns)
-                        for arg in node.args.args:
-                            if arg.annotation is not None:
-                                ann_nodes.append(arg.annotation)
-                    for ann in ann_nodes:
-                        if isinstance(ann, ast.Constant) and isinstance(ann.value, str):
-                            for name in _identifiers_in_string(ann.value):
-                                self._ref_index[name].append((p, node.lineno))
+                self._index_string_annotations(p, node)
+
+    def _index_string_annotations(self, p: Path, node: ast.AST) -> None:
+        """Indexa los nombres escritos en anotaciones en texto ('Foo')."""
+        if isinstance(node, (ast.AnnAssign, ast.arg)):
+            ann = node.annotation
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            ann = node.returns
+        else:
+            return
+        if ann is None:
+            return
+        for part in ast.walk(ann):
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                for name in _identifiers_in_string(part.value):
+                    self._ref_index[name].append((p, node.lineno))
 
     def module(self, path: Path) -> Optional[ModuleInfo]:
         return self._modules.get(path)

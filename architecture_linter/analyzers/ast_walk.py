@@ -362,7 +362,7 @@ def iter_py_files(root: Path, exclude_dirs: frozenset[str] = frozenset({".venv",
     """Itera archivos .py bajo root excluyendo directorios no productivos."""
     files: list[Path] = []
     for p in root.rglob("*.py"):
-        if any(part in exclude_dirs for part in p.parts):
+        if any(part in exclude_dirs for part in p.relative_to(root).parts):
             continue
         files.append(p)
     return files
