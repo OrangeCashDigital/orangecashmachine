@@ -481,3 +481,28 @@ def test_arch010_pass_single_store(make_repo) -> None:
     )
     result = Arch010Rule().run(ctx)
     assert result.status == Status.PASS
+
+
+def test_arch002_pass_consistent_semantics(make_repo) -> None:
+    """Dos owners con la misma semántica (WAC) => sin divergencia."""
+    ctx = make_repo(
+        {
+            "packages/trading/application/oms.py": (
+                "class OMS:\n"
+                "    def __init__(self):\n"
+                "        self._open: dict[str, float] = {}\n"
+                "    def buy(self, symbol, qty, price):\n"
+                "        prev = self._open.get(symbol, 0.0)\n"
+                "        self._open[symbol] = (prev * 1 + qty * price) / (prev + qty)\n"
+            ),
+            "packages/trading/risk/manager.py": (
+                "class RiskManager:\n"
+                "    def __init__(self):\n"
+                "        self._open_positions: dict[str, float] = {}\n"
+                "    def record(self, symbol, qty, price):\n"
+                "        prev = self._open_positions.get(symbol, 0.0)\n"
+                "        self._open_positions[symbol] = (prev * 1 + qty * price) / (prev + qty)\n"
+            ),
+        }
+    )
+    assert Arch002Rule().run(ctx).status == Status.PASS
