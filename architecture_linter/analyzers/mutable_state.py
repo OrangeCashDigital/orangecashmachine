@@ -151,6 +151,11 @@ def _write_uses_prev(method: ast.FunctionDef | ast.AsyncFunctionDef, attr: str) 
             targets = node.targets
         elif isinstance(node, ast.AnnAssign):
             targets = [node.target]
+        elif isinstance(node, ast.AugAssign):
+            target = node.target.value if isinstance(node.target, ast.Subscript) else node.target
+            if _is_self_attr(target, attr):
+                return True
+            continue
         else:
             continue
         for t in targets:
@@ -168,6 +173,10 @@ def _has_reduce_shape(method: ast.FunctionDef | ast.AsyncFunctionDef, attr: str)
     """¿Reducción real: Sub cuyo subárbol referencia el store o un nombre derivado de él?"""
     fed = _fed_names(method, attr)
     for node in ast.walk(method):
+        if isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Sub):
+            target = node.target.value if isinstance(node.target, ast.Subscript) else node.target
+            if _is_self_attr(target, attr) or (isinstance(target, ast.Name) and target.id in fed):
+                return True
         if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub)):
             continue
         names = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
