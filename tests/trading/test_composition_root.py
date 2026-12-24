@@ -34,6 +34,7 @@ from trading.analytics.trade_tracker import TradeTracker
 from trading.bootstrap.composition_root import TradingCompositionRoot
 from trading.domain.models.order import OrderStatus
 from trading.domain.strategies.base import Signal
+from shared.types.values import Price
 from trading.engine import TradingEngine
 
 _NOW = datetime(2024, 1, 1, tzinfo=timezone.utc)
