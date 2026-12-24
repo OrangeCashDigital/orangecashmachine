@@ -37,6 +37,7 @@ Principios: SOLID · KISS · DRY · SafeOps
 
 from __future__ import annotations
 
+import contextlib
 import threading
 from datetime import datetime
 from typing import Any, Optional
@@ -46,6 +47,7 @@ from loguru import logger
 from trading.domain.analytics.trade_record import TradeRecord
 from trading.domain.models.order import Order, OrderSide
 from trading.domain.models.settlement import Settlement
+from trading.ports.outbound.dedupe_store import DedupeStorePort
 
 
 class TradeTracker:
@@ -57,13 +59,21 @@ class TradeTracker:
     exchange : str — exchange de origen (para enriquecer TradeRecord).
     """
 
-    def __init__(self, exchange: str = "bybit", portfolio: Any = None) -> None:
+    def __init__(
+        self,
+        exchange: str = "bybit",
+        portfolio: Any = None,
+        dedupe_store: DedupeStorePort | None = None,
+    ) -> None:
         self._exchange = exchange
         self._portfolio = portfolio
+        self._dedupe_store = dedupe_store
         self._lock = threading.Lock()
 
         # Historial de trades cerrados — append-only
         self._closed: list[TradeRecord] = []
+        # Mapa de trade_id procesados para idempotencia
+        self._seen: set[str] = set()
 
         self._log = logger.bind(component="TradeTracker")
 
@@ -74,15 +84,29 @@ class TradeTracker:
     def on_fill(self, order: Order) -> None:
         """
         Callback para OMS.on_fill.
-
-        SafeOps: nunca lanza — cualquier error se loguea y descarta.
+        Deduplicación atómica con DedupeStorePort (fail-closed).
         """
+        if self._dedupe_store:
+            # 1. Reclamación atómica
+            try:
+                # Usar ttl 30 días = 30 * 24 * 3600
+                if not self._dedupe_store.set_if_absent(order.order_id, "processed", 2592000):
+                    self._log.debug("duplicado ignorado | order_id={}", order.order_id)
+                    return
+            except Exception as exc:
+                self._log.error("dedupe_store fallo al reclamar | order_id={} error={}", order.order_id, exc)
+                raise # Fail-closed
+
         try:
             self._process_fill(order)
         except Exception as exc:
-            # SafeOps: NO acceder a order.order_id aquí — el objeto
-            # puede estar corrupto y causar un segundo error en el handler.
-            self._log.error("on_fill error | error={}", exc)
+            # Revertir reclamación si el procesamiento falla para permitir reintentos
+            if self._dedupe_store:
+                with contextlib.suppress(Exception):
+                    # Usar set_raw con TTL=1 para "borrar" lógicamente (o setear a failed)
+                    self._dedupe_store.set_raw(order.order_id, "failed", 1)
+            self._log.error("on_fill error | order_id={} error={}", order.order_id, exc)
+            raise # Propagar para que el OMS sepa del fallo
 
     # ------------------------------------------------------------------
     # Public API
@@ -236,10 +260,16 @@ class TradeTracker:
         TradeRecord.from_settlement es el constructor canónico y aquí no se
         recalcula P&L. SafeOps: nunca lanza; devuelve None si no se registra.
         """
+        # Deduplicación pre-vuelo: si ya conocemos este ID, no procesar.
+        tid = trade_id or settlement.order_id
+        with self._lock:
+            if any(t.trade_id == tid for t in self._closed):
+                return None
+
         try:
             trade = TradeRecord.from_settlement(
                 settlement,
-                trade_id=trade_id or settlement.order_id,
+                trade_id=tid,
                 exchange=exchange,
                 timeframe=timeframe,
                 size_pct=size_pct,
@@ -251,10 +281,19 @@ class TradeTracker:
             return None
 
         self._append_trade(trade)
+        # _append_trade podría haberlo ignorado si se coló una carrera,
+        # verificamos si el último es el que acabamos de intentar meter.
+        with self._lock:
+            if not self._closed or self._closed[-1].trade_id != trade.trade_id:
+                return None
+
         return trade
 
     def _append_trade(self, trade: TradeRecord) -> None:
         with self._lock:
+            if any(t.trade_id == trade.trade_id for t in self._closed):
+                self._log.debug("duplicado ignorado | trade_id={}", trade.trade_id)
+                return
             self._closed.append(trade)
         # ADR-0026: con fees UNKNOWN, net_pnl_pct es None — formatearlo con
         # {:+.2%} lanza TypeError y rompería el registro del trade en el log.

@@ -133,8 +133,12 @@ def test_unconfirmed_close_emits_critical_alert(
             pass
 
         def close_position(self, order_id, quantity=None):
-            # SafeOps: retorna (None, 0.0) (no confirmado) sin lanzar
             return None, 0.0
+        
+        def snapshot(self):
+            from portfolio.models.position import PortfolioState
+            return PortfolioState(positions=(), capital_usd=10000.0)
+
 
     on_fill = build_fill_sync(_TrackerStub(), _Portfolio())
     on_fill(_order(OrderSide.BUY, order_id="buy-1"))
@@ -162,6 +166,11 @@ def test_unconfirmed_close_does_not_raise(monkeypatch: pytest.MonkeyPatch) -> No
 
         def close_position(self, order_id, quantity=None):
             return None, 0.0
+        
+        def snapshot(self):
+            from portfolio.models.position import PortfolioState
+            return PortfolioState(positions=(), capital_usd=10000.0)
+
 
     on_fill = build_fill_sync(_TrackerStub(), _Portfolio())
     on_fill(_order(OrderSide.BUY, order_id="buy-1"))
@@ -184,6 +193,11 @@ def test_lone_sell_preserves_warning_not_critical(monkeypatch: pytest.MonkeyPatc
 
         def close_position(self, order_id, quantity=None):
             return None, 0.0
+        
+        def snapshot(self):
+            from portfolio.models.position import PortfolioState
+            return PortfolioState(positions=(), capital_usd=10000.0)
+
 
     on_fill = build_fill_sync(_TrackerStub(), _Portfolio())
     on_fill(_order(OrderSide.SELL, order_id="sell-1"))  # sin BUY previo
@@ -207,6 +221,11 @@ def test_tracker_real_still_syncs_on_fill(monkeypatch: pytest.MonkeyPatch) -> No
 
         def close_position(self, order_id, quantity=None):
             return None, 0.0
+        
+        def snapshot(self):
+            from portfolio.models.position import PortfolioState
+            return PortfolioState(positions=(), capital_usd=10000.0)
+
 
     portfolio_fake = _Portfolio()
     tracker = TradeTracker(exchange="bybit", portfolio=portfolio_fake)

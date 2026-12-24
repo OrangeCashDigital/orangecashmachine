@@ -23,15 +23,20 @@ Hermético: sin red, sin Iceberg (GoldReader se construye pero no se lee).
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal
 
 import numpy as np
 import polars as pl
 import pytest
 from portfolio.services.rebalance_service import RebalanceService
+from trading.adapters.outbound.backtest_transport import BacktestTransport
 from trading.analytics.trade_tracker import TradeTracker
 from trading.bootstrap.composition_root import TradingCompositionRoot
+from trading.domain.models.order import OrderStatus
 from trading.domain.strategies.base import Signal
 from trading.engine import TradingEngine
+
+_NOW = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
 from ocm.config.schema import (
     RiskConfig as AppRiskConfig,
@@ -261,11 +266,64 @@ def test_assemble_live_prefers_real_transport_when_exchange_config(
         stream_catalog=StreamIdentityCatalog([("bybit", "BTC/USDT")]),
     )
     runtime = root.assemble_live()
+
     assert isinstance(runtime.engine, TradingEngine)
     assert isinstance(runtime.tracker, TradeTracker)
     assert runtime.portfolio is portfolio
     assert isinstance(runtime.transport, PaperTransport)
 
+
+def test_assemble_backtest_returns_runtime_with_backtest_transport() -> None:
+    """Verifica que assemble_backtest construye el runtime con BacktestTransport."""
+    portfolio = _FakePortfolio()
+    root = TradingCompositionRoot(
+        trading=_trading_config(),
+        risk=_risk_config(),
+        portfolio=portfolio,
+        rebalance_port=RebalanceService(),
+    )
+    runtime = root.assemble_backtest(
+        data_source=_FakeDataSource(),
+        fill_price=50_000.0,
+    )
+    assert isinstance(runtime.engine, TradingEngine)
+    assert isinstance(runtime.transport, BacktestTransport)
+    assert runtime.transport._fill_price == 50_000.0  # type: ignore[attr-defined]
+
+
+def test_backtest_transport_integration() -> None:
+    """Prueba de integración: BacktestTransport simula fill determinista."""
+    from trading.bootstrap.composition_root import TradingCompositionRoot
+    from trading.domain.strategies.base import Signal
+
+    root = TradingCompositionRoot(
+        trading=_trading_config(strategy_name="fake"),
+        risk=_risk_config(),
+        portfolio=_FakePortfolio(),
+        rebalance_port=RebalanceService(),
+    )
+    
+    # Ensamblar backtest
+    runtime = root.assemble_backtest(
+        data_source=_FakeDataSourceWithData(_make_crossover_df()),
+        fill_price=45_000.0,
+    )
+    
+    # Crear señal y submit
+    signal = Signal(
+        symbol="BTC/USDT",
+        timeframe="1h",
+        direction="buy",
+        price=Price(Decimal("40000")),
+        timestamp=_NOW,
+        confidence=1.0,
+    )
+    
+    order = runtime.oms.submit(signal)
+    assert order is not None
+    assert order.status == OrderStatus.FILLED
+    assert order.fill_price == 45_000.0
+    assert isinstance(runtime.transport, BacktestTransport)
 
 def test_assemble_live_ok_con_provenance_actual(
     monkeypatch: pytest.MonkeyPatch,

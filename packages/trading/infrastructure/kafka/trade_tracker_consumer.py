@@ -45,7 +45,9 @@ Principios: DIP · SafeOps · SSOT · BC-35 · BC-50
 
 from __future__ import annotations
 
+import contextlib
 import json
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -143,7 +145,7 @@ class TradeTrackerConsumer:
         else:
             await self._consumer.close()
 
-    async def _on_event(self, event: dict[str, Any]) -> bool:
+    async def _on_event(self, event: dict[str, Any]) -> bool:  # noqa: C901 — refactor F3+
         """True = procesado o descartado definitivamente; False = reintentar."""
         try:
             payload = OrderFilledPayload.from_dict(event)
@@ -153,26 +155,59 @@ class TradeTrackerConsumer:
             return True
 
         key = f"{_DEDUPE_KEY_PREFIX}{payload.event_id}"
+        token = str(uuid.uuid4())
+        
+        # 1. Reclamación atómica
         try:
-            already_seen = self._dedupe_store.get_raw(key) is not None
+            claimed = self._dedupe_store.try_claim(key, token, 300) # 5 min lease
         except Exception as exc:
-            self._log.error("no se pudo consultar dedupe | key={} error={}", key, exc)
+            self._log.error("fallo infraestructura reclamación dedupe | key={} error={}", key, exc)
+            return False # Fail-closed: reintentar
+            
+        if not claimed:
+            # Reclamación fallida: verificar si ya está procesado
+            try:
+                state = self._dedupe_store.get_raw(key)
+                if state == "processed":
+                    self._log.debug("evento ya procesado | event_id={}", payload.event_id)
+                    return True
+                else:
+                    self._log.debug("evento en proceso por otro worker | event_id={}", payload.event_id)
+                    return False # Reintentar más tarde
+            except Exception as exc:
+                self._log.error("fallo infraestructura lectura estado dedupe | key={} error={}", key, exc)
+                return False
+
+        # 2. Procesamiento
+        success = False
+        try:
+            if payload.side == "buy":
+                # El OMS ya abrió la posición con fill_sync; no reabrir.
+                success = True
+            elif payload.side == "sell":
+                success = self._book_close(payload)
+            else:
+                self._log.error("side no soportado | side={} event_id={}", payload.side, payload.event_id)
+                success = True # Descartar definitivamente
+        except Exception as exc:
+            self._log.error("fallo procesamiento fill | event_id={} error={}", payload.event_id, exc)
+            success = False
+        
+        # 3. Confirmar o liberar
+        if success:
+            try:
+                confirmed = self._dedupe_store.confirm_processed(key, token, _DEDUPE_TTL_SECONDS)
+                if not confirmed:
+                     self._log.error("fallo al confirmar procesamiento | key={}", key)
+                     return False
+                return True
+            except Exception as exc:
+                self._log.error("fallo infraestructura al confirmar | key={} error={}", key, exc)
+                return False
+        else:
+            with contextlib.suppress(Exception):
+                self._dedupe_store.release_claim(key, token)
             return False
-        if already_seen:
-            self._log.debug("duplicado ignorado | event_id={}", payload.event_id)
-            return True
-
-        if payload.side == "buy":
-            # El OMS ya abrió la posición con fill_sync; no reabrir.
-            return self._mark_processed(key)
-
-        if payload.side != "sell":
-            self._log.error("side no soportado | side={} event_id={}", payload.side, payload.event_id)
-            return True
-
-        if not self._book_close(payload):
-            return False  # sin posición / datos inválidos: no marcar → se reintenta
-        return self._mark_processed(key)
 
     def _book_close(self, payload: OrderFilledPayload) -> bool:
         """Reconstruye el Settlement del wire y registra el cierre. True si se registró."""
@@ -224,13 +259,3 @@ class TradeTrackerConsumer:
             trade_id=position.order_id,
         )
         return trade is not None
-
-    def _mark_processed(self, key: str) -> bool:
-        try:
-            self._dedupe_store.set_raw(key, "processed", _DEDUPE_TTL_SECONDS)
-            return True
-        except Exception as exc:
-            # Sin marca no se confirma el offset: se reintenta y se documenta
-            # la ventana de duplicado si el settlement ya se registró.
-            self._log.error("no se pudo marcar evento como procesado | key={} error={}", key, exc)
-            return False
