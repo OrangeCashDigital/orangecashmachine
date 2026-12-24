@@ -376,7 +376,7 @@ services:
   # ─── trading / portfolio — RETIRADOS de Compose (Phase F, ADR-0048) ─────────
   # trading y portfolio son bounded contexts Nivel 2 EMBEDDED (ADR-0024, ADR-0047 §12),
   # ejecutados IN-PROCESS vía live/paper (EP-002/EP-003 del Execution Registry,
-  # config/execution_registry.yaml). NO tienen un runtime/proceso independiente y NO
+  # architecture/registries/execution_registry.yaml). NO tienen un runtime/proceso independiente y NO
   # existe trading.main ni portfolio.main (DISP-D5-02 resuelta en Phase F: refs dead
   # eliminadas sin crear los módulos — ADR-0047 §11/§12). Promoverlos a proceso requiere
   # una decisión arquitectónica posterior (ADR-0047 §13), NO un servicio Compose.

@@ -76,7 +76,7 @@ en ADR-0024. No implica que los tres servicios deban estar operativos hoy.
 > `docker-compose.yml` (scaffolding con refs a `trading.main`/`portfolio.main` inexistentes)
 > fueron **retirados** por apuntar a módulos que nunca existieron (DISP-D5-02). trading y
 > portfolio se ejecutan in-process vía live/paper (EP-002/EP-003 del Execution Registry,
-> `config/execution_registry.yaml`). Promoverlos a proceso independiente requiere decisión
+> `architecture/registries/execution_registry.yaml`). Promoverlos a proceso independiente requiere decisión
 > arquitectónica posterior (ADR-0047 §13), NO un servicio Compose.
 
 ## Matriz de madurez

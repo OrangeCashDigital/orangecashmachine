@@ -108,7 +108,7 @@ jobs:
       - name: Validate registry YAML + schema
         run: |
           set -euo pipefail
-          uv run python -c "import yaml; d=yaml.safe_load(open('config/execution_registry.yaml')); assert d and d.get('adr')=='ADR-0048'; assert len(d['entrypoints'])>=6; print('registry OK:', d['schema_version'])"
+          uv run python -c "import yaml; d=yaml.safe_load(open('architecture/registries/execution_registry.yaml')); assert d and d.get('adr')=='ADR-0048'; assert len(d['entrypoints'])>=6; print('registry OK:', d['schema_version'])"
 
       - name: Execution Registry parity tests
         run: uv run pytest tests/architecture/test_execution_registry_parity.py -q -m "not integration" --no-cov

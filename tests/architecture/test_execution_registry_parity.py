@@ -19,7 +19,7 @@ el contrato, no duplican la implementación:
   12. Un estado DISCREPANCIA provoca fallo cuando corresponde.
   13. NO_IMPLEMENTADO no puede ejecutarse como ACTIVO.
 
-Ningún test hardcodea nombres: se leen desde config/execution_registry.yaml (SSOT) y de los
+Ningún test hardcodea nombres: se leen desde architecture/registries/execution_registry.yaml (SSOT) y de los
 consumers reales.
 """
 
@@ -30,8 +30,9 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-REGISTRY = ROOT / "config" / "execution_registry.yaml"
+REGISTRY = ROOT / "architecture" / "registries" / "execution_registry.yaml"
 PYPROJECT = ROOT / "pyproject.toml"
+
 RUN_SH = ROOT / "run.sh"
 DOCKERFILE = ROOT / "Dockerfile"
 COMPOSE = ROOT / "docker-compose.yml"
