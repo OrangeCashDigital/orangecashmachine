@@ -141,10 +141,7 @@ def _markers_from_docstring(docstring: Optional[str]) -> list[str]:
 def analyze_module(path: Path) -> ModuleInfo:
     """Analiza un módulo Python por AST y devuelve su inventario estructural."""
     text = path.read_text(encoding="utf-8", errors="replace")
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return ModuleInfo(path=path)
+    tree = ast.parse(text, filename=str(path))  # un SyntaxError debe abortar el análisis
 
     info = ModuleInfo(path=path)
     info.module_docstring_markers = _markers_from_docstring(ast.get_docstring(tree, clean=False))
@@ -163,7 +160,7 @@ def analyze_module(path: Path) -> ModuleInfo:
             _scan_module_level_annassign(node, info)
         elif isinstance(node, ast.Assign):
             _scan_module_level_assign(node, info)
-        elif isinstance(node, (ast.Subscript, ast.Call)):
+        elif isinstance(node, (ast.AugAssign, ast.Call)):
             _scan_module_level_mutation(node, info)
         elif isinstance(node, ast.Expr) and isinstance(node.value, (ast.Subscript, ast.Call)):
             _scan_module_level_mutation(node.value, info)
@@ -267,8 +264,11 @@ def _scan_method_body(func: ast.FunctionDef | ast.AsyncFunctionDef, ci: ClassInf
         if isinstance(node, ast.Raise):
             _track_raise(node, ci, func.name)
         elif isinstance(node, ast.Assign):
-            for target in ast.walk(node):
-                _track_assignment_target(target, ci)
+            for target in (t for root in node.targets for t in ast.walk(root)):
+                if isinstance(getattr(target, "ctx", None), ast.Store):
+                    _track_assignment_target(target, ci)
+        elif isinstance(node, ast.AugAssign):
+            _track_assignment_target(node.target, ci)
         elif isinstance(node, ast.AnnAssign):
             _track_assignment_target(node.target, ci)
             if isinstance(node.target, ast.Attribute):
@@ -285,8 +285,6 @@ def _scan_method_body(func: ast.FunctionDef | ast.AsyncFunctionDef, ci: ClassInf
                 _track_delete_target(target, ci)
         elif isinstance(node, ast.Call):
             _track_call(node, ci)
-        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
-            _track_call(node.value, ci)
 
 
 def _self_attr(node: ast.AST) -> Optional[tuple[str, int]]:
