@@ -223,33 +223,46 @@ def main(argv: list[str] | None = None) -> int:
         trading_cfg.capital_usd,
     )
 
-    # Fase 3: ensamblar PortfolioService vía CompositionRoot. capital_usd_override
-    # es obligatorio aquí (no None) — cli_args.capital ya fue validado como
-    # explícito y positivo arriba. Sin este override, CompositionRoot usaría
-    # config.portfolio.capital_usd (10000.0 default) y anularía el guard
-    # SafeOps de --capital obligatorio que existe justamente para live.
-    from portfolio.bootstrap.composition_root import (
-        CompositionRoot as PortfolioCompositionRoot,
-    )
-
-    portfolio_root = PortfolioCompositionRoot.assemble(config, capital_usd_override=cli_args.capital)
-
+    # Carga de Configuración y Composición
+    from app.bootstrap.composition_root import AppCompositionRoot
+    from app.cli._bootstrap import assemble_cli_config
     from app.use_cases.execute_live import execute
+    from ocm.runtime.run_config import RunConfig
 
-    try:
-        run_result = execute(
-            trading_cfg,
-            risk_cfg,
-            portfolio_service=portfolio_root.portfolio_service,
-            max_errors=params.max_errors,
-            min_confidence=params.min_confidence,
-            exchange_config=exchange_config,
-        )
-    except (KeyboardInterrupt, SystemExit) as exc:
-        logger.warning("Live trading interrumpido | {}", exc)
-        return 1
-    finally:
-        portfolio_root.close()
+    run_cfg = RunConfig.from_env(explicit_env=cli_args.env)
+
+    # 2. Gate de Producción: Credenciales si mode=live (ADR-0016)
+    exchange_config = None
+    if cli_args.mode == "live":
+        exchange_config = config.get_exchange(trading_cfg.exchange)
+        if exchange_config is None or not exchange_config.has_credentials:
+            logger.critical("live requiere credenciales válidas para {} (mode=live)", trading_cfg.exchange)
+            return 1
+
+    # 3. Composición (Application Layer)
+    with AppCompositionRoot(config, run_cfg) as app_root:
+        try:
+            runtime = app_root.assemble_live_trading(
+                trading_cfg,
+                risk_cfg,
+                max_errors=params.max_errors,
+                min_confidence=params.min_confidence,
+                capital_override=cli_args.capital,
+                exchange_config=exchange_config,
+            )
+
+            # 4. Ejecución (Use Case)
+            run_result = execute(
+                trading_cfg,
+                risk_cfg,
+                portfolio_service=runtime.portfolio,
+                max_errors=params.max_errors,
+                min_confidence=params.min_confidence,
+                exchange_config=exchange_config,
+            )
+        except Exception as exc:
+            logger.error("Error en ejecución live | {}: {}", type(exc).__name__, exc)
+            return 1
 
     if not run_result.success:
         logger.error("Live use case fallido | {}", run_result.error)

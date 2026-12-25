@@ -186,27 +186,34 @@ def main(argv: list[str] | None = None) -> int:
         params.dry_run,
     )
 
-    # Construcción inyectada desde CompositionRoot
-    from portfolio.bootstrap.composition_root import CompositionRoot as PortfolioCompositionRoot
-    
-    portfolio_root = PortfolioCompositionRoot.assemble(config)
-    
-    # Ejecución
+    # 1. Configuración (Adaptador Hydra -> Contracts)
+    from app.bootstrap.composition_root import AppCompositionRoot
     from app.use_cases.execute_paper import execute
+    from ocm.runtime.run_config import RunConfig
+    
+    run_cfg = RunConfig.from_env(explicit_env=cli_args.env)
 
-    try:
-        run_result = execute(
-            trading_cfg,
-            risk_cfg,
-            portfolio_service=portfolio_root.portfolio_service,
-            dry_run=params.dry_run,
-            min_confidence=params.min_confidence,
-        )
-    except (KeyboardInterrupt, SystemExit) as exc:
-        logger.warning("Paper trading interrumpido | {}", exc)
-        return 1
-    finally:
-        portfolio_root.close()
+    # 2. Composición (Application Layer)
+    with AppCompositionRoot(config, run_cfg) as app_root:
+        try:
+            runtime = app_root.assemble_paper_trading(
+                trading_cfg,
+                risk_cfg,
+                dry_run=params.dry_run,
+                min_confidence=params.min_confidence,
+            )
+            
+            # 3. Ejecución (Use Case)
+            run_result = execute(
+                trading_cfg,
+                risk_cfg,
+                portfolio_service=runtime.portfolio,
+                dry_run=params.dry_run,
+                min_confidence=params.min_confidence,
+            )
+        except Exception as exc:
+            logger.error("Error en ejecución paper | {}: {}", type(exc).__name__, exc)
+            return 1
 
     if not run_result.success:
         logger.error("Use case fallido | {}", run_result.error)

@@ -118,3 +118,8 @@ violation_report.txt
 staged_*.diff
 logs/*.log
 logs/*.log.gz
+__pycache__/
+*.pyc
+.env
+*.log
+patches/
