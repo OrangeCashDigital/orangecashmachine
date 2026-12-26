@@ -243,13 +243,18 @@ class OMS:
 
         # Validación de riesgo
         decision = self._risk.evaluate(signal)
-        if decision.rejected:
-            self._log.debug(
+        print(f"DEBUG: Signal side={signal.direction}, decision={decision}, approved={decision.approved}, rejected={decision.rejected}")
+        if not decision.approved:
+            print(f"DEBUG: OMS rejecting signal. approved={decision.approved}")
+            self._log.warning(
                 "Señal rechazada por riesgo | symbol={} reason={}",
                 signal.symbol,
                 decision.reason,
             )
             return None
+        print(f"DEBUG: OMS approved signal.")
+
+
 
         # Crear orden
         raw_side = signal.direction

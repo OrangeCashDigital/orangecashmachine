@@ -21,42 +21,29 @@ from shared.types.values import Price
 
 # Mock básico de FeatureSource
 class MockData:
-    def load_features(self, *args, **kwargs): return None
+    def load_features(self, *args, **kwargs):
+        return None
+
 
 def test_backtest_full_flow():
     # 1. Setup infraestructura mínima
     portfolio_store = InMemoryPositionStore()
     portfolio = PortfolioService(capital_usd=10000.0, store=portfolio_store)
     trading_cfg = TradingConfig(
-        exchange="bybit",
-        strategy_name="ema_crossover",
-        strategy_cfg={},
-        capital_usd=10000.0,
-        market_type="spot"
+        exchange="bybit", strategy_name="ema_crossover", strategy_cfg={}, capital_usd=10000.0, market_type="spot"
     )
     risk_cfg = RiskConfig(
         position=PositionConfig(max_position_pct=0.1, max_open_positions=1),
         stop_loss=StopLossConfig(enabled=False),
         drawdown=DrawdownConfig(max_daily_drawdown_pct=0.1, max_total_drawdown_pct=0.1, halt_on_breach=True),
-        order=OrderLimits(min_order_usd=1.0, max_order_usd=1000.0)
+        order=OrderLimits(min_order_usd=1.0, max_order_usd=1000.0),
     )
 
+    root = TradingCompositionRoot(trading=trading_cfg, risk=risk_cfg, portfolio=portfolio, rebalance_port=MagicMock())
 
-    root = TradingCompositionRoot(
-        trading=trading_cfg,
-        risk=risk_cfg,
-        portfolio=portfolio,
-        rebalance_port=MagicMock()
-    )
-    
     # 2. Ensamblar Backtest con costes configurados
-    runtime = root.assemble_backtest(
-        data_source=MockData(),
-        fill_price=50000.0,
-        fees_pct=0.01,
-        slippage_pct=0.001
-    )
-    
+    runtime = root.assemble_backtest(data_source=MockData(), fill_price=50000.0, fees_pct=0.01, slippage_pct=0.001)
+
     # 3. Simular señal
     signal = Signal(
         symbol="BTC/USDT",
@@ -65,12 +52,13 @@ def test_backtest_full_flow():
         price=Price(Decimal("50000.0")),
         timestamp=datetime.now(timezone.utc),
         confidence=1.0,
-        quantity=0.1
+        quantity=0.1,
     )
-    
+
     order = runtime.oms.submit(signal)
-    
+
     from pytest import approx
+
     # 4. Validar resultado
     # side=buy, fill_price=50000, slippage_pct=0.001
     # slippage_factor = 1.001
@@ -80,5 +68,5 @@ def test_backtest_full_flow():
     assert order.status == ExchangeOrderStatus.FILLED
     assert order.fill_price == approx(50050.0)
     assert order.fees == approx(50.05)
-    assert runtime.tracker.trade_count == 0 # BUY no registra cierre
+    assert runtime.tracker.trade_count == 0  # BUY no registra cierre
     assert len(portfolio.snapshot().positions) == 1

@@ -15,7 +15,7 @@ class MockDedupeStore:
     def __init__(self):
         self.data = {}
         self.fail = False
-    
+
     def get_raw(self, key: str) -> Optional[str]:
         if self.fail:
             raise Exception("Redis down")
@@ -32,7 +32,7 @@ class MockDedupeStore:
     def try_claim(self, key: str, token: str, lease_seconds: int) -> bool:
         if self.fail:
             raise Exception("Redis down")
-        
+
         current = self.data.get(key)
         # Si ya está procesado, no reclamar
         if current == "processed":
@@ -40,7 +40,7 @@ class MockDedupeStore:
         # Si ya está en proceso, rechazar (simulamos que no expira)
         if current and current.startswith("processing:"):
             return False
-            
+
         self.data[key] = f"processing:{token}"
         return True
 
@@ -57,7 +57,7 @@ class MockDedupeStore:
             raise Exception("Redis down")
         if self.data.get(key) == f"processing:{token}":
             del self.data[key]
-            
+
     def get_raw(self, key: str) -> Optional[str]:
         if self.fail:
             raise Exception("Redis down")
@@ -67,8 +67,10 @@ class MockDedupeStore:
 class MockPortfolio:
     def __init__(self, positions=()):
         self.positions = positions
+
     def snapshot(self):
         return PortfolioState(positions=self.positions, capital_usd=1000.0)
+
 
 class TestTradeTrackerDedupe:
     @pytest.fixture
@@ -86,7 +88,7 @@ class TestTradeTrackerDedupe:
             avg_entry=30000.0,
             size_pct=0.1,
             entry_at=datetime.now(timezone.utc),
-            order_id="buy_t1"
+            order_id="buy_t1",
         )
         return MockPortfolio(positions=(pos,))
 
@@ -98,26 +100,21 @@ class TestTradeTrackerDedupe:
     async def test_fallo_proceso_no_duplica(self, tracker, mock_dedupe):
         """Simula fallo proceso: fill -> mark -> crash -> recover -> reentrega."""
         order = Order(
-            order_id="t1", 
-            symbol="BTC/USDT", 
-            side=OrderSide.SELL, 
-            quantity=1.0,
-            size_pct=0.1,
-            signal=MagicMock()
+            order_id="t1", symbol="BTC/USDT", side=OrderSide.SELL, quantity=1.0, size_pct=0.1, signal=MagicMock()
         )
         # Actualizar estado manualmente si es necesario (el tracker no llama a transition)
         order.status = OrderStatus.FILLED
         order.fill_price = 31000.0
         order.fill_timestamp = datetime.now(timezone.utc)
-        
+
         # Procesar primera vez
         tracker.on_fill(order)
         count_first = tracker.trade_count
         assert count_first == 1
-        
+
         # Procesar segunda vez (reentrega)
         tracker.on_fill(order)
-        
+
         assert tracker.trade_count == 1, "Trade duplicado"
 
     @pytest.mark.asyncio
@@ -125,37 +122,30 @@ class TestTradeTrackerDedupe:
         """Si Redis falla, el callback debe abortar."""
         mock_dedupe.fail = True
         order = Order(
-            order_id="t2", 
-            symbol="BTC/USDT", 
-            side=OrderSide.SELL, 
-            quantity=1.0,
-            size_pct=0.1,
-            signal=MagicMock()
+            order_id="t2", symbol="BTC/USDT", side=OrderSide.SELL, quantity=1.0, size_pct=0.1, signal=MagicMock()
         )
         
-        # Si falla, debería propagar la excepción (fail-closed)
-        with pytest.raises(Exception):
+        # Si falla, debe propagar la excepción (fail-closed)
+        with pytest.raises(Exception, match="Redis down"):
             tracker.on_fill(order)
         assert tracker.trade_count == 0
+
 
     @pytest.mark.asyncio
     async def test_concurrencia_mismo_trade_id(self, tracker, mock_dedupe):
         """2 hilos, 1 solo efecto."""
         order = Order(
-            order_id="t3", 
-            symbol="BTC/USDT", 
-            side=OrderSide.SELL, 
+            order_id="t3",
+            symbol="BTC/USDT",
+            side=OrderSide.SELL,
             quantity=1.0,
             size_pct=0.1,
             signal=MagicMock(),
             fill_price=31000.0,
-            fill_timestamp=datetime.now(timezone.utc)
+            fill_timestamp=datetime.now(timezone.utc),
         )
-        
+
         # Ejecución concurrente
-        await asyncio.gather(
-            asyncio.to_thread(tracker.on_fill, order),
-            asyncio.to_thread(tracker.on_fill, order)
-        )
-        
+        await asyncio.gather(asyncio.to_thread(tracker.on_fill, order), asyncio.to_thread(tracker.on_fill, order))
+
         assert tracker.trade_count == 1

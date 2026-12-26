@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import contextlib
 import threading
+import uuid
 from datetime import datetime
 from typing import Any, Optional
 
@@ -88,25 +89,35 @@ class TradeTracker:
         """
         if self._dedupe_store:
             # 1. Reclamación atómica
+            token = str(uuid.uuid4())
+            key = f"order:{order.order_id}"
+            
             try:
                 # Usar ttl 30 días = 30 * 24 * 3600
-                if not self._dedupe_store.set_if_absent(order.order_id, "processed", 2592000):
-                    self._log.debug("duplicado ignorado | order_id={}", order.order_id)
+                claimed = self._dedupe_store.try_claim(key, token, 2592000)
+                if not claimed:
+                    self._log.debug("duplicado ignorado o ya procesado | order_id={}", order.order_id)
                     return
             except Exception as exc:
                 self._log.error("dedupe_store fallo al reclamar | order_id={} error={}", order.order_id, exc)
-                raise # Fail-closed
-
-        try:
+                raise # Fail-closed: Propagar para que el OMS sepa del fallo
+            
+            try:
+                self._process_fill(order)
+                # Confirmar
+                if not self._dedupe_store.confirm_processed(key, token, 2592000):
+                     raise Exception("fallo al confirmar procesamiento")
+            except Exception as exc:
+                self._log.error("on_fill error | order_id={} error={}", order.order_id, exc)
+                try:
+                    self._dedupe_store.release_claim(key, token)
+                except Exception:
+                    pass
+                raise # Propagar para que el OMS sepa del fallo
+        else:
             self._process_fill(order)
-        except Exception as exc:
-            # Revertir reclamación si el procesamiento falla para permitir reintentos
-            if self._dedupe_store:
-                with contextlib.suppress(Exception):
-                    # Usar set_raw con TTL=1 para "borrar" lógicamente (o setear a failed)
-                    self._dedupe_store.set_raw(order.order_id, "failed", 1)
-            self._log.error("on_fill error | order_id={} error={}", order.order_id, exc)
-            raise # Propagar para que el OMS sepa del fallo
+
+
 
     # ------------------------------------------------------------------
     # Public API

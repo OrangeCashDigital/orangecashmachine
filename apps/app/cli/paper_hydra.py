@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     from app.bootstrap.composition_root import AppCompositionRoot
     from app.use_cases.execute_paper import execute
     from ocm.runtime.run_config import RunConfig
-    
+
     run_cfg = RunConfig.from_env(explicit_env=cli_args.env)
 
     # 2. Composición (Application Layer)
@@ -202,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
                 dry_run=params.dry_run,
                 min_confidence=params.min_confidence,
             )
-            
+
             # 3. Ejecución (Use Case)
             run_result = execute(
                 trading_cfg,

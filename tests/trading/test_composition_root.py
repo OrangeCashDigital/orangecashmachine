@@ -304,13 +304,13 @@ def test_backtest_transport_integration() -> None:
         portfolio=_FakePortfolio(),
         rebalance_port=RebalanceService(),
     )
-    
+
     # Ensamblar backtest
     runtime = root.assemble_backtest(
         data_source=_FakeDataSourceWithData(_make_crossover_df()),
         fill_price=45_000.0,
     )
-    
+
     # Crear señal y submit
     signal = Signal(
         symbol="BTC/USDT",
@@ -320,12 +320,13 @@ def test_backtest_transport_integration() -> None:
         timestamp=_NOW,
         confidence=1.0,
     )
-    
+
     order = runtime.oms.submit(signal)
     assert order is not None
     assert order.status == OrderStatus.FILLED
     assert order.fill_price == 45_000.0
     assert isinstance(runtime.transport, BacktestTransport)
+
 
 def test_assemble_live_ok_con_provenance_actual(
     monkeypatch: pytest.MonkeyPatch,

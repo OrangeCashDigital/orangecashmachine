@@ -35,6 +35,22 @@ class DedupeStorePort(Protocol):
         """Retorna el valor almacenado o None si la clave no existe."""
         ...
 
-    def set_raw(self, key: str, value: str, ttl_seconds: int) -> None:
-        """Persiste el valor con TTL en segundos (0 = sin TTL)."""
+    def try_claim(self, key: str, token: str, lease_seconds: int) -> bool:
+        """
+        Intenta reclamar un evento para procesamiento con un token de propietario.
+        Retorna True si se obtuvo la reclamación (el evento no estaba procesado
+        ni reclamado por otro).
+        Lanza excepción ante fallos de infraestructura (fail-closed).
+        """
+        ...
+
+    def confirm_processed(self, key: str, token: str, ttl_seconds: int) -> bool:
+        """
+        Marca el evento como procesado permanentemente si el token coincide.
+        Retorna True si se confirmó con éxito.
+        """
+        ...
+
+    def release_claim(self, key: str, token: str) -> None:
+        """Libera una reclamación activa si el token coincide (vía fallo)."""
         ...

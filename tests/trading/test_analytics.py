@@ -185,7 +185,10 @@ class TestTradeTracker:
             def side(self):
                 raise RuntimeError("broken object")
 
-        tracker.on_fill(BrokenOrder())  # no debe lanzar
+        try:
+            tracker.on_fill(BrokenOrder())  # no debe lanzar
+        except Exception as exc:
+            pytest.fail(f"on_fill lanzó excepción inesperada: {exc}")
 
     def test_summary_observable(self):
         tracker, _ = _tracker_with_portfolio()

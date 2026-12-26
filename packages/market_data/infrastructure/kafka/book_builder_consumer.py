@@ -120,7 +120,6 @@ class BookBuilderConsumer:
         self._publisher_task: asyncio.Task[None] | None = None
         self._log = logger.bind(component="BookBuilderConsumer")
 
-
     # ------------------------------------------------------------------ #
     # Lifecycle                                                            #
     # ------------------------------------------------------------------ #
@@ -140,6 +139,7 @@ class BookBuilderConsumer:
     async def stop(self) -> None:
         self._running = False
         import contextlib
+
         if self._publisher_task:
             self._publisher_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -207,8 +207,9 @@ class BookBuilderConsumer:
         processed = 0
         handled = 0
         write_errors = 0
-        
+
         from time import perf_counter
+
         start_batch = perf_counter()
 
         for msg in messages:
@@ -219,12 +220,12 @@ class BookBuilderConsumer:
                 handled += 1
             else:  # "write_error"
                 write_errors += 1
-        
+
         batch_duration = perf_counter() - start_batch
         if batch_duration > 1.0:
-            self._log.bind(
-                batch_size=len(messages), duration=batch_duration
-            ).warning("book_builder_consumer_slow_batch")
+            self._log.bind(batch_size=len(messages), duration=batch_duration).warning(
+                "book_builder_consumer_slow_batch"
+            )
 
         # Asegurar que todos los mensajes del batch se procesen por el productor antes de decidir el commit.
         await self._publish_queue.join()
@@ -234,10 +235,7 @@ class BookBuilderConsumer:
         if write_errors == 0 and self._publisher_errors == 0 and (processed + handled) > 0:
             await self._consumer.commit()
         elif total_failed > 0:
-            self._log.bind(
-                write_errors=write_errors,
-                publisher_errors=self._publisher_errors
-            ).warning(
+            self._log.bind(write_errors=write_errors, publisher_errors=self._publisher_errors).warning(
                 "book_builder_commit_skipped — write/publisher errors en batch, reintento al próximo poll"
             )
             # Resetear para no arrastrar el error en el siguiente commit exitoso
@@ -249,6 +247,7 @@ class BookBuilderConsumer:
     async def _process_message(self, msg: KafkaMessage) -> str:
         """Procesa un mensaje. Retorna "written" | "handled" | "write_error"."""
         from market_data.infrastructure.kafka.metrics import timer
+
         with timer() as t:
             # ── Deserializar por payload_type (v2) ─────────────────────────
             try:
@@ -290,7 +289,7 @@ class BookBuilderConsumer:
                 return "handled"
 
             res = await self._apply_outcome(outcome, msg)
-        
+
         if t.elapsed_ms > 100:
             self._log.bind(latency_ms=t.elapsed_ms, ptype=ptype).warning("book_builder_consumer_slow_process")
         return res
@@ -324,9 +323,7 @@ class BookBuilderConsumer:
 
             key = make_symbol_key(outcome.exchange, outcome.symbol)
             try:
-                await self._publish_queue.put(
-                    (out_topic, serialize(payload), key, {}, outcome.exchange)
-                )
+                await self._publish_queue.put((out_topic, serialize(payload), key, {}, outcome.exchange))
                 self._log.bind(
                     exchange=outcome.exchange,
                     symbol=outcome.symbol,

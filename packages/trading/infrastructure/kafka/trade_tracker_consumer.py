@@ -156,14 +156,14 @@ class TradeTrackerConsumer:
 
         key = f"{_DEDUPE_KEY_PREFIX}{payload.event_id}"
         token = str(uuid.uuid4())
-        
+
         # 1. Reclamación atómica
         try:
-            claimed = self._dedupe_store.try_claim(key, token, 300) # 5 min lease
+            claimed = self._dedupe_store.try_claim(key, token, 300)  # 5 min lease
         except Exception as exc:
             self._log.error("fallo infraestructura reclamación dedupe | key={} error={}", key, exc)
-            return False # Fail-closed: reintentar
-            
+            return False  # Fail-closed: reintentar
+
         if not claimed:
             # Reclamación fallida: verificar si ya está procesado
             try:
@@ -173,7 +173,7 @@ class TradeTrackerConsumer:
                     return True
                 else:
                     self._log.debug("evento en proceso por otro worker | event_id={}", payload.event_id)
-                    return False # Reintentar más tarde
+                    return False  # Reintentar más tarde
             except Exception as exc:
                 self._log.error("fallo infraestructura lectura estado dedupe | key={} error={}", key, exc)
                 return False
@@ -188,18 +188,18 @@ class TradeTrackerConsumer:
                 success = self._book_close(payload)
             else:
                 self._log.error("side no soportado | side={} event_id={}", payload.side, payload.event_id)
-                success = True # Descartar definitivamente
+                success = True  # Descartar definitivamente
         except Exception as exc:
             self._log.error("fallo procesamiento fill | event_id={} error={}", payload.event_id, exc)
             success = False
-        
+
         # 3. Confirmar o liberar
         if success:
             try:
                 confirmed = self._dedupe_store.confirm_processed(key, token, _DEDUPE_TTL_SECONDS)
                 if not confirmed:
-                     self._log.error("fallo al confirmar procesamiento | key={}", key)
-                     return False
+                    self._log.error("fallo al confirmar procesamiento | key={}", key)
+                    return False
                 return True
             except Exception as exc:
                 self._log.error("fallo infraestructura al confirmar | key={} error={}", key, exc)

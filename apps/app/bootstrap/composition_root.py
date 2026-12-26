@@ -60,9 +60,7 @@ class AppCompositionRoot:
         from ocm.runtime.guard import ExecutionGuard
 
         # 1. Ensamblar Portfolio (BC-43) con override de capital (SafeOps)
-        self._portfolio_root = PortfolioCompositionRoot.assemble(
-            self.config, capital_usd_override=capital_override
-        )
+        self._portfolio_root = PortfolioCompositionRoot.assemble(self.config, capital_usd_override=capital_override)
 
         # 2. Configurar el Guard (Kill Switch)
         guard = ExecutionGuard(max_errors=max_errors)

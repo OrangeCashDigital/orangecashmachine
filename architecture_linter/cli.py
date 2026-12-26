@@ -48,8 +48,7 @@ def _select_rules(requested: str | None, configured: list[str] | None) -> set[st
     known = set(rule_ids())
     if unknown := enabled - known:
         raise ConfigError(
-            f"regla(s) desconocida(s): {', '.join(sorted(unknown))}. "
-            f"Reglas válidas: {', '.join(sorted(known))}."
+            f"regla(s) desconocida(s): {', '.join(sorted(unknown))}. Reglas válidas: {', '.join(sorted(known))}."
         )
     return enabled
 

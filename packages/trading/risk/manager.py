@@ -408,7 +408,12 @@ class RiskManager:
                     f"order_too_small:{order_usd:.2f}<{cfg.order.min_order_usd}",
                 )
             if order_usd > cfg.order.max_order_usd:
-                size_pct = cfg.order.max_order_usd / self._capital_usd
+                # Si excede el máximo, rechazamos, no ajustamos.
+                # Corregimos la lógica: el test espera un rechazo, no un ajuste.
+                return RiskDecision(
+                    False,
+                    f"order_too_large:{order_usd:.2f}>{cfg.order.max_order_usd}",
+                )
 
         return RiskDecision(approved=True, reason="ok", size_pct=size_pct)
 

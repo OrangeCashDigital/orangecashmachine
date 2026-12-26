@@ -24,8 +24,7 @@ def test_validator_error_inesperado_aborta(monkeypatch):
 
 @pytest.mark.parametrize(
     "flags",
-    [["--cfg", "job"], ["--cfg=all"], ["-c", "job"], ["-cjob"],
-     ["--info"], ["-i", "config"]],
+    [["--cfg", "job"], ["--cfg=all"], ["-c", "job"], ["-cjob"], ["--info"], ["-i", "config"]],
 )
 def test_volcado_de_config_bloqueado_en_produccion(monkeypatch, flags):
     monkeypatch.setattr(sys, "argv", ["ocm", "env=production", *flags])

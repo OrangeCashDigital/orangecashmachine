@@ -596,6 +596,74 @@ class TradingCompositionRoot:
             transport=None,
         )
 
+    def assemble_backtest(
+        self,
+        data_source: FeatureSource,
+        fill_price: float,
+        *,
+        fees_pct: float = 0.0,
+        slippage_pct: float = 0.0,
+        min_confidence: Optional[float] = None,
+    ) -> TradingRuntime:
+        """Ensambla TradingEngine + TradeTracker para backtesting determinista."""
+        from trading.adapters.outbound.backtest_transport import BacktestTransport
+        from trading.adapters.outbound.live_executor import LiveExecutor
+        from trading.analytics.trade_tracker import TradeTracker
+        from trading.application.fill_sync import build_fill_sync
+        from trading.application.oms import OMS
+        from trading.engine import TradingEngine
+        from trading.risk.manager import RiskManager
+        from trading.strategies.registry import StrategyRegistry
+
+        if data_source is None:
+            raise ValueError("assemble_backtest: data_source es obligatorio.")
+
+        tracker = TradeTracker(exchange=self._trading.exchange, portfolio=self._portfolio)
+        risk_config = self._resolve_risk_config(min_confidence)
+        strategy = StrategyRegistry.get(self._trading.strategy_name)(**self._trading.strategy_cfg)
+        risk_manager = RiskManager(
+            config=risk_config,
+            capital_usd=self._trading.capital_usd,
+        )
+
+        transport = BacktestTransport(
+            fill_price=fill_price, fees_pct=fees_pct, slippage_pct=slippage_pct
+        )
+        executor = LiveExecutor(
+            capital_usd=self._trading.capital_usd,
+            transport=transport,
+            exchange=self._trading.exchange,
+            market_type=self._trading.market_type,
+            guard=self._guard,
+        )
+
+        oms = OMS(
+            risk_manager=risk_manager,
+            executor=executor,
+            portfolio=self._portfolio,
+            guard=self._guard,
+            on_fill=build_fill_sync(tracker, self._portfolio),
+            on_reject=None,
+            freshness_enforcement=None,
+        )
+        engine = TradingEngine(
+            strategy=strategy,
+            oms=oms,
+            data_source=data_source,
+            guard=self._guard,
+            exchange=self._trading.exchange,
+            market_type=self._trading.market_type,
+            portfolio=self._portfolio,
+            stop_loss=risk_config.stop_loss,
+        )
+        return TradingRuntime(
+            engine=engine,
+            portfolio=self._portfolio,
+            tracker=tracker,
+            oms=oms,
+            transport=transport,
+        )
+
     def assemble_rebalance(
         self,
         targets: dict[str, float],
