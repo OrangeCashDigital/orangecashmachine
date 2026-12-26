@@ -25,7 +25,6 @@
 # =============================================================================
 
 [tool.importlinter]
-exclude_type_checking  = true
 include_external_packages = true
 root_packages = [
     "market_data",
@@ -205,7 +204,7 @@ ignore_imports = [
 # Dirección: infrastructure → adapters → application → ports → domain
 #
 # NOTA: pipeline_orchestrator tiene imports LAZY de CCXTAdapter (líneas 302/340/366).
-# Import-linter analiza grafo estático — los imports lazy NO generan arista.
+# Import-linter analiza grafo estático — los imports lazy SÍ generan arista.
 # Verificar: grep -n "from market_data.adapters" \
 #   packages/market_data/application/use_cases/pipeline_orchestrator.py
 name = "BC-08: market_data layer order (domain < ports < application < adapters < infrastructure)"
@@ -453,6 +452,8 @@ name = "BC-12: trading.risk isolated from execution"
 type = "forbidden"
 source_modules = ["trading.risk", "trading.domain.risk"]
 forbidden_modules = [
+    "trading.adapters",
+    "trading.bootstrap",
     "trading.application",
     "trading.domain.models",
     "trading.domain.strategies",
@@ -467,6 +468,8 @@ name = "BC-13: portfolio isolated from trading execution and strategies"
 type = "forbidden"
 source_modules = ["portfolio"]
 forbidden_modules = [
+    "trading.adapters",
+    "trading.bootstrap",
     "trading.application",
     "trading.strategies",
     "trading.domain.models",
@@ -483,14 +486,17 @@ forbidden_modules = [
 # Número: BC-47 quedó ocupado por shared.kafka → se formaliza como BC-50.
 # trading/data/gold_adapter.py retirado en la auditoría 2026-08-03 (violaba esto).
 #
-# NOTA: import-linter analiza el grafo estático — el import de GoldReader
-# dentro del root es LAZY (build_gold_data_source) y no genera arista, por lo
-# que no requiere ignore_imports. La excepción se gobierna por convención y
-# documentación (ADR-0004): solo el composition root puede tocar market_data.
+# NOTA: import-linter también ve los imports lazy (dentro de funciones): las
+# aristas del composition root se declaran en ignore_imports (ADR-0004).
 name = "BC-50: trading imports market_data only from trading/bootstrap/composition_root"
 type = "forbidden"
 source_modules = ["trading"]
 forbidden_modules = ["market_data"]
+ignore_imports = [
+    "trading.bootstrap.composition_root -> market_data.adapters.outbound.storage.gold_reader",
+    "trading.bootstrap.composition_root -> market_data.adapters.outbound.exchange.ccxt_adapter",
+    "trading.bootstrap.composition_root -> market_data.domain.exceptions",
+]
 
 [[tool.importlinter.contracts]]
 # trading.domain es el nucleo puro de trading (PR-A: models, risk, strategies y
@@ -527,13 +533,13 @@ forbidden_modules = [
 
 [[tool.importlinter.contracts]]
 # Orden de capas real de trading: adapters > application > ports > domain. Espejo de BC-08 (market_data) y BC-44.
-# bootstrap queda fuera: es el composition root y es un namespace package sin
-# __init__.py. Los paquetes legacy (execution/risk/strategies/analytics) tampoco
+# bootstrap es la capa superior (composition root). Los paquetes legacy (execution/risk/strategies/analytics) tampoco
 # se listan: son shims y codigo congelado que se retira en un PR posterior.
 name = "BC-59: trading layer order (adapters > application > ports > domain)"
 type = "layers"
 containers = ["trading"]
 layers = [
+    "bootstrap",
     "adapters",
     "application",
     "ports",
@@ -932,8 +938,7 @@ forbidden_modules = [
     # Los tests unitarios (sin Kafka real) no deben importar aiokafka.
     # Si un test unitario necesita aiokafka, está mal clasificado:
     # moverlo a test_integration_kafka.py o crear helper en conftest.py.
-    # NOTA: import-linter analiza grafo ESTÁTICO — imports lazy dentro de
-    # funciones no generan arista y no son detectables por este mecanismo.
+    # NOTA: los imports lazy dentro de funciones también se detectan.
     "aiokafka",
 ]
 
