@@ -12,7 +12,5 @@ def test_every_source_directory_is_a_package() -> None:
         ["git", "ls-files", "*.py"], cwd=ROOT, check=True, capture_output=True, text=True
     ).stdout.splitlines()
     dirs = {Path(f).parent for f in files if len(Path(f).parts) > 1}
-    missing = sorted(
-        str(d) for d in dirs if d.parts[0] not in EXCLUDED and not (ROOT / d / "__init__.py").exists()
-    )
+    missing = sorted(str(d) for d in dirs if d.parts[0] not in EXCLUDED and not (ROOT / d / "__init__.py").exists())
     assert not missing, f"Directories without __init__.py: {missing}"
