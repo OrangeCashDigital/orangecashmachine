@@ -38,6 +38,7 @@ import asyncio
 from typing import TYPE_CHECKING, Literal
 
 from loguru import logger
+from market_data.adapters.outbound.exchange.ccxt_credentials import build_ccxt_credentials
 
 if TYPE_CHECKING:
     from market_data.ports.outbound.observability import MetricsPusherPort
@@ -96,7 +97,7 @@ def run(ctx: "RuntimeContext", pusher: "MetricsPusherPort | None" = None) -> int
                     market_type=market_type,
                     pipeline="ohlcv",
                     mode=mode,
-                    credentials=exc_cfg.ccxt_credentials(),
+                    credentials=build_ccxt_credentials(exc_cfg),
                     resilience=exc_cfg.resilience,
                     symbols=symbols,
                     timeframes=app_cfg.pipeline.historical.timeframes,

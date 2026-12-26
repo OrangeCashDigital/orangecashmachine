@@ -12,7 +12,7 @@ Interfaz SSOT (ADR-0003, enmendado 2026-08-03)
     trading   : ocm.config.schema.TradingConfig   — estrategia / capital / exchange.
     risk      : ocm.config.schema.RiskConfig      — límites de riesgo (AppConfig.risk).
     portfolio : PortfolioService ya ensamblado    — inyectado (BC-43/ADR-0006).
-    guard     : ExecutionGuard | None             — kill switch (obligatorio en live).
+    guard     : ExecutionGuardPort | None             — kill switch (obligatorio en live).
 
 Historial
 ---------
@@ -44,6 +44,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Optional
 
 from loguru import logger
+
+from shared.contracts.boundaries import ExecutionGuardPort, FeatureSource, FreshnessPort
+from shared.contracts.stream_identity import (
+    StreamIdentityCatalog,
+    StreamProvider,
+)
+from shared.kafka.provenance import require_promoted
 from trading.domain.risk.models import (
     DrawdownConfig,
     OrderLimits,
@@ -57,26 +64,18 @@ from trading.ports.outbound.transport import (
     OrderTransport,
 )
 
-from ocm.runtime.guard import ExecutionGuard
-from shared.contracts.boundaries import FeatureSource, FreshnessPort
-from shared.contracts.stream_identity import (
-    StreamIdentityCatalog,
-    StreamProvider,
-)
-from shared.kafka.provenance import require_promoted
-
 if TYPE_CHECKING:
     from portfolio.services.portfolio_service import PortfolioService
     from portfolio.services.rebalance_service import RebalanceSignal
+
+    from ocm.config.schema import ExchangeConfig, TradingConfig
+    from ocm.config.schema import RiskConfig as AppRiskConfig
+    from shared.contracts.boundaries import FreshnessSnapshot, RebalancePort
     from trading.analytics.trade_tracker import TradeTracker
     from trading.application.freshness_enforcement import FreshnessEnforcement
     from trading.application.oms import OMS
     from trading.engine import TradingEngine
     from trading.ports.inbound.freshness_consumer import FreshnessConsumerPort
-
-    from ocm.config.schema import ExchangeConfig, TradingConfig
-    from ocm.config.schema import RiskConfig as AppRiskConfig
-    from shared.contracts.boundaries import FreshnessSnapshot, RebalancePort
 
 __all__ = ["TradingCompositionRoot", "TradingRuntime"]
 
@@ -381,7 +380,7 @@ class TradingCompositionRoot:
         trading: "TradingConfig",
         risk: Optional["AppRiskConfig"],
         portfolio: "PortfolioService",
-        guard: Optional[ExecutionGuard] = None,
+        guard: Optional[ExecutionGuardPort] = None,
         rebalance_port: Optional["RebalancePort"] = None,
         freshness_port: Optional["FreshnessPort"] = None,
         stream_catalog: Optional[StreamIdentityCatalog] = None,
@@ -457,7 +456,7 @@ class TradingCompositionRoot:
         if self._guard is None:
             raise ValueError(
                 "assemble_live: guard es obligatorio en live trading. "
-                "Sin ExecutionGuard no hay kill switch para capital real."
+                "Sin ExecutionGuardPort no hay kill switch para capital real."
             )
         if self._risk is None:
             raise ValueError(

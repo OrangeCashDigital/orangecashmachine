@@ -273,7 +273,9 @@ class Arch009Rule(Rule):
             if "->" not in ignored:
                 continue
             src, tgt = (s.strip() for s in ignored.split("->", 1))
-            if rel == src and imported_module == tgt:
+            # External packages are squashed to their top-level name, as in import-linter.
+            external = "." not in tgt and imported_module.startswith(tgt + ".")
+            if rel == src and (imported_module == tgt or external):
                 return True
         return False
 
@@ -294,6 +296,6 @@ def _relative_module(ctx: RepoContext, path: Path) -> str:
         return str(path)
     parts = rel.parts
     # packages/<bc>/<layer>/<...>.py → market_data.<layer>.<...>
-    if parts and parts[0] == "packages" and len(parts) >= 3:
+    if parts and parts[0] in {"packages", "apps"} and len(parts) >= 3:
         return ".".join(parts[1:-1]) + "." + parts[-1][:-3]
     return ".".join(parts)[:-3]

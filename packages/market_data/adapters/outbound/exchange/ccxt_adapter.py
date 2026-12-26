@@ -56,6 +56,8 @@ from market_data.adapters.outbound.exchange.throttle import (
     get_or_create_throttle,
 )
 
+from .ccxt_credentials import build_ccxt_credentials
+
 if TYPE_CHECKING:
     from ocm.config.schema import ExchangeConfig, ResilienceConfig
 
@@ -127,7 +129,7 @@ class CCXTAdapter(ExchangeAdapter):
         self._default_type = default_type or self._resolve_default_type(config)
 
         if config is not None:
-            _creds = config.ccxt_credentials()
+            _creds = build_ccxt_credentials(config)
             self._api_key = _creds.get("apiKey") or None
             self._api_secret = _creds.get("secret") or None
             self._api_password = _creds.get("password") or None

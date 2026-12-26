@@ -206,12 +206,19 @@ class ConfigPipeline:
         Esta es la ÚNICA fuente autorizada de mutación runtime.
         """
         try:
+            from ocm.config.layers.credentials import apply_exchange_credentials
             from ocm.config.layers.env_override import apply_env_overrides
 
             mutated, mutations = apply_env_overrides(cfg)  # os.environ: correcto en prod
-            logger.debug("config_pipeline_l2 | ocm_overrides={}", mutations)
-            self._record(ConfigStage.ENV_MUTATED, ConfigStage.COERCED, mutations)
-            return mutated, mutations
+            mutated, cred_injections = apply_exchange_credentials(mutated)
+            total_mutations = mutations + cred_injections
+            logger.debug(
+                "config_pipeline_l2 | ocm_overrides={} cred_injections={}",
+                mutations,
+                cred_injections,
+            )
+            self._record(ConfigStage.ENV_MUTATED, ConfigStage.COERCED, total_mutations)
+            return mutated, total_mutations
         except ConfigPipelineError:
             raise  # no re-envolver errores de pipeline ya tipados
         except Exception as exc:

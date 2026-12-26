@@ -3325,6 +3325,57 @@ hallazgos:
   cadena:
     origen: PYSEC-2026-4403
     adr: ADR-0062
+- id: B-63
+  hallazgo_informe: 'Auditoría 2026-12-20 (#338, #348): trading.application importa ocm.runtime.guard'
+  fase: F4
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: CONFIRMADO
+  evidencia: 'grep: oms.py:94, engine.py:43, live_executor.py:49, bootstrap/composition_root.py:60 importan ExecutionGuard desde ocm.runtime.guard'
+  descripcion: 'Introducir ExecutionGuardPort en shared/contracts y que trading dependa del puerto (ADR-0063)'
+  cadena:
+    origen: '#348'
+    adr: ADR-0063
+- id: B-64
+  hallazgo_informe: 'Auditoría 2026-12-20 (#338): application importa ocm.observability y ocm.runtime.state'
+  fase: F4
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: CONFIRMADO
+  evidencia: 'grep: bind_pipeline/trace_consumer_event en 5 archivos de market_data.application; encode_redis_key en strategies/backfill.py:55'
+  descripcion: 'Decidir puerto de logging/tracing o ADR de cross-cutting aceptado; sacar encode_redis_key de application'
+  cadena:
+    origen: '#338'
+- id: B-65
+  hallazgo_informe: 'Auditoría 2026-12-20 (#343): puertos outbound con nombres casi duplicados'
+  fase: F2
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: PARCIALMENTE_CONFIRMADO
+  evidencia: 'ports/outbound/publisher.py sin clases (shim?); exchange.py contiene ExchangeAdapter(ABC) dentro de ports/'
+  descripcion: 'Un SSOT por puerto; decidir ubicación de ExchangeAdapter y destino de publisher.py'
+  cadena:
+    origen: '#343'
+- id: B-66
+  hallazgo_informe: 'Auditoría 2026-12-20 (#345): estado de ingestión en ocm/runtime/state'
+  fase: F4
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+  evidencia: 'ocm/runtime/state/{cursor_store,gap_store,gap_registry,lateness_calibration}.py; otro cursor_store en market_data/infrastructure/storage/iceberg'
+  descripcion: 'Verificar duplicación y capa propietaria según ADR-0007/0008'
+  cadena:
+    origen: '#345'
+- id: B-67
+  hallazgo_informe: 'Auditoría 2026-12-20 (#346): trading con risk/ y strategies/ en raíz y en domain/'
+  fase: F4
+  prioridad: BAJA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+  evidencia: 'packages/trading/{risk/manager.py,domain/risk/,strategies/registry.py,domain/strategies/,engine.py}'
+  descripcion: 'Ubicación única o documentar la división como intencional'
+  cadena:
+    origen: '#346'
 - id: F-OCM-14
   hallazgo_informe: F-OCM-14
   fase: F2

@@ -91,8 +91,8 @@ from typing import TYPE_CHECKING, Any, Callable, Optional, Protocol, runtime_che
 
 from loguru import logger
 
-from ocm.runtime.guard import ExecutionGuard
 from shared.contracts.boundaries import (
+    ExecutionGuardPort,
     SignalProtocol,
 )  # DIP — execution depende de abstraccion
 from trading.application.freshness_enforcement import FreshnessBlockedError, FreshnessEnforcement
@@ -151,7 +151,7 @@ class OMS:
     risk_manager : RiskManager     — decide si la señal puede ejecutarse.
     executor     : OrderExecutor   — paper o live.
     portfolio    : PortfolioService — SSOT de posiciones.
-    guard        : ExecutionGuard, optional — kill switch.
+    guard        : ExecutionGuardPort, optional — kill switch.
     on_fill      : callable, optional — callback(order) al fill.
     on_reject    : callable, optional — callback(order) al rechazo.
     freshness_enforcement : FreshnessEnforcement, optional — execution gate
@@ -169,7 +169,7 @@ class OMS:
         risk_manager: RiskManager,
         executor: OrderExecutor,
         portfolio: "PortfolioService",
-        guard: Optional[ExecutionGuard] = None,
+        guard: Optional[ExecutionGuardPort] = None,
         on_fill: Optional[Callable[[Order], None]] = None,
         on_reject: Optional[Callable[[Order], None]] = None,
         freshness_enforcement: Optional[FreshnessEnforcement] = None,
