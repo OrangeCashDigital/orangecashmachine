@@ -358,6 +358,10 @@ class RiskManager:
         if halted:
             return RiskDecision(False, f"system_halted:{halt_r}")
 
+        # 1.5 — capital insuficiente
+        if self._capital_usd <= 0:
+            return RiskDecision(False, "insufficient_capital")
+
         # 2 — señal accionable
         if not signal.is_actionable:
             return RiskDecision(False, "signal_not_actionable")
@@ -408,7 +412,10 @@ class RiskManager:
                     f"order_too_small:{order_usd:.2f}<{cfg.order.min_order_usd}",
                 )
             if order_usd > cfg.order.max_order_usd:
-                size_pct = cfg.order.max_order_usd / self._capital_usd
+                return RiskDecision(
+                    False,
+                    f"order_too_large:{order_usd:.2f}>{cfg.order.max_order_usd}",
+                )
 
         return RiskDecision(approved=True, reason="ok", size_pct=size_pct)
 

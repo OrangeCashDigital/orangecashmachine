@@ -33,7 +33,47 @@ def _signal(direction: str = "buy", confidence: float = 0.9) -> Signal:
     )
 
 
-# ── Required scenarios ──────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "reason_code,risk_setup,signal_mods",
+    [
+        ("order_too_large", {"capital_usd": 100.0, "max_order_usd": 4.0, "size_pct": 0.1}, {}),
+        ("order_too_small", {"capital_usd": 100.0, "min_order_usd": 1.0, "size_pct": 0.001}, {}),
+        ("insufficient_capital", {"capital_usd": 0.0, "size_pct": 0.1}, {}),
+        ("signal_not_actionable", {"capital_usd": 100.0}, {"is_actionable": False}),
+        ("confidence_too_low", {"capital_usd": 100.0}, {"confidence": 0.1}),
+        ("max_positions_reached", {"capital_usd": 100.0, "max_open_positions": 0}, {}),
+    ],
+)
+def test_risk_rejects_by_canonical_reason(reason_code, risk_setup, signal_mods):
+    # Setup general
+    capital = risk_setup["capital_usd"]
+    cfg = RiskConfig(
+        position=PositionConfig(
+            max_position_pct=risk_setup.get("size_pct", 0.05),
+            max_open_positions=risk_setup.get("max_open_positions", 1)
+        ),
+        order=OrderLimits(
+            min_order_usd=risk_setup.get("min_order_usd", 1.0),
+            max_order_usd=risk_setup.get("max_order_usd", 1000.0)
+        )
+    )
+    risk = RiskManager(config=cfg, capital_usd=capital)
+    
+    class MockSignal:
+        def __init__(self, mods):
+            self.direction = "buy"
+            self.confidence = mods.get("confidence", 0.9)
+            self.is_actionable = mods.get("is_actionable", True)
+            self.symbol = "BTC/USDT"
+            self.quantity = 1.0
+            self.price = Price(Decimal("100"))
+            self.timestamp = _NOW
+            self.size_pct = 0.1
+    
+    decision = risk.evaluate(MockSignal(signal_mods))
+    assert decision.approved is False
+    assert decision.reason.startswith(reason_code)
+    print(f"DEBUG: {reason_code} rejected correctly with reason: {decision.reason}")
 
 
 def test_sizing_within_limits_returns_approved() -> None:
