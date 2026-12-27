@@ -209,41 +209,6 @@ class ExchangeConfig(StrictBaseModel):
     markets: MarketsConfig = Field(default_factory=MarketsConfig)
     resilience: ResilienceConfig = Field(default_factory=ResilienceConfig)
 
-    @model_validator(mode="after")
-    def validate_credentials(self) -> ExchangeConfig:
-        """Valida credenciales según el entorno: error en prod, warning en dev.
-
-        Lee OCM_ENV directamente desde os.environ para evitar el import circular
-        schema → env_resolver → schema. Fail-soft: entorno desconocido no es prod.
-        """
-        from ocm.config.env_vars import (
-            OCM_ENV as _OCM_ENV,
-        )  # import local: solo constante str
-
-        env = (os.environ.get(_OCM_ENV) or "development").strip().lower()
-        is_prod = env == "production"
-
-        if self.enabled and not self.has_credentials:
-            msg = f"Exchange '{self.name.value}' is enabled but credentials are missing."
-            if is_prod:
-                raise ValueError(msg)
-            warnings.warn(
-                f"[{env}] {msg} Will fail if pipeline attempts to connect.",
-                UserWarning,
-                stacklevel=1,
-            )
-
-        if self.requires_passphrase and not self.has_passphrase:
-            msg = f"Exchange '{self.name.value}' requires a passphrase."
-            if is_prod:
-                raise ValueError(msg)
-            warnings.warn(
-                f"[{env}] {msg} Passphrase missing.",
-                UserWarning,
-                stacklevel=1,
-            )
-        return self
-
     @property
     def has_credentials(self) -> bool:
         """True si api_key y api_secret tienen valor."""

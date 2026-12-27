@@ -66,6 +66,7 @@ def apply_business_rules(cfg: "AppConfig") -> None:
         _rule_require_confirmation_in_prod,
         _rule_production_requires_kafka_publisher,
         _rule_test_requires_explicit_broker_identity,
+        _rule_exchange_credentials_for_env,
     ]
     for rule in _rules:
         rule(cfg)
@@ -219,3 +220,59 @@ def _rule_test_requires_explicit_broker_identity(cfg: "AppConfig") -> None:
             fix="Setear broker_identity al cluster id real del broker de test "
             "(OCM_TEST_KAFKA_CLUSTER_ID) en config/env/test.yaml.",
         )
+
+
+def _rule_exchange_credentials_for_env(cfg: "AppConfig") -> None:
+    """
+    REGLA: en production, todo exchange habilitado debe tener credenciales y,
+    si requiere passphrase, la passphrase. En dev/test, solo logger.warning.
+
+    Reemplaza al validator mode="after" ExchangeConfig.validate_credentials (#284).
+    El entorno activo se lee de ``cfg.environment.name`` (SSOT ya resuelto por
+    L1..L4), NO de os.environ — así el schema no depende del proceso.
+
+    Fail-fast en prod coherente con el resto de reglas L5.
+    """
+    env = cfg.environment.name
+    is_prod = env == "production"
+
+    for exc in cfg.exchanges:
+        if not exc.enabled:
+            continue
+
+        if not exc.has_credentials:
+            msg = f"Exchange '{exc.name.value}' is enabled but credentials are missing."
+            if is_prod:
+                raise ConfigRuleViolation(
+                    rule="PRODUCTION_EXCHANGE_CREDENTIALS",
+                    message=f"{msg} Env={env}.",
+                    fix=(
+                        f"Setear {exc.name.value.upper()}_API_KEY y "
+                        f"{exc.name.value.upper()}_API_SECRET, o deshabilitar "
+                        f"el exchange en config/exchanges/{exc.name.value}.yaml."
+                    ),
+                )
+            logger.warning(
+                "config_l5_exchange_credentials | env={} exchange={} msg={}",
+                env,
+                exc.name.value,
+                msg,
+            )
+
+        if exc.requires_passphrase and not exc.has_passphrase:
+            msg = f"Exchange '{exc.name.value}' requires a passphrase."
+            if is_prod:
+                raise ConfigRuleViolation(
+                    rule="PRODUCTION_EXCHANGE_PASSPHRASE",
+                    message=f"{msg} Env={env}.",
+                    fix=(
+                        f"Setear {exc.name.value.upper()}_PASSPHRASE, o deshabilitar "
+                        f"el exchange en config/exchanges/{exc.name.value}.yaml."
+                    ),
+                )
+            logger.warning(
+                "config_l5_exchange_passphrase | env={} exchange={} msg={}",
+                env,
+                exc.name.value,
+                msg,
+            )
