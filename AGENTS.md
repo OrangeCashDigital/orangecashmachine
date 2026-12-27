@@ -369,3 +369,32 @@ Complementa R-GIT-5 (que ya establece `--admin` como human-only).
 - Si `false`: `--admin` es válido solo cuando todos los checks están verdes
   y el único bloqueante son reviews pendientes.
 - **Nunca** `--admin` para saltarse checks rojos.
+
+## Clarificación sobre "DETIENE y reporta" (override local)
+
+Las reglas del proyecto que dicen "DETIENE y reporta al humano" o
+"stop and report" aplican SOLO a bloqueos reales verificables.
+Un bloqueo real requiere, obligatoriamente, los tres elementos:
+
+  1) comando exacto ejecutado
+  2) exit code numérico
+  3) stderr literal (no parafraseado)
+
+Sin esos tres elementos, NO existe bloqueo y NO se aplica "DETIENE y
+reporta". En su lugar aplican las reglas globales de
+~/.config/opencode/AGENTS.md:
+  - Prohibido narrar en futuro ("procederé", "implementaré").
+  - Prohibido entregar "informes intermedios" o "estado: IN_PROGRESS".
+  - Si el agente está ejecutando una tarea, CONTINÚA hasta terminarla
+    o hasta encontrar un bloqueo real con los tres elementos arriba.
+  - "Gate before reporting done" se cumple ejecutando los comandos y
+    pegando su output literal; NO es una excusa para detenerse antes.
+
+Los gates de seguridad legítimos siguen vigentes:
+  - Hooks que modifican archivos: DETIENE y reporta (correcto).
+  - push / commit --amend: requieren confirmación humana (correcto).
+  - BLOCKED real con error literal: DETIENE y reporta (correcto).
+
+La prohibición de narrar en futuro y de entregar reportes intermedios
+es una regla transversal que NO se ve relajada por ninguna regla del
+proyecto. Si hay conflicto percibido, aplica esta sección.
