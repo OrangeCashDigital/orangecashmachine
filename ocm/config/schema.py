@@ -13,9 +13,9 @@ Todos los modelos extienden ``StrictBaseModel`` (frozen, extra="forbid") salvo
 Principios: SOLID · KISS · DRY · SafeOps
 """
 
+import logging
 import os
 import re
-import warnings
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -34,6 +34,8 @@ from ocm.observability.config import LoggingConfig
 from shared.kafka.topics import TOPIC_EXTERNAL_RAW, TOPIC_TRADES_RAW
 
 CONFIG_PATH: Path = Path("config/settings.yaml")
+
+_logger = logging.getLogger(__name__)
 
 # Constantes de coerción para model_validators de oc.env string normalization.
 # oc.env resuelve SIEMPRE como string — estos sets son el contrato explícito.
@@ -227,21 +229,13 @@ class ExchangeConfig(StrictBaseModel):
             msg = f"Exchange '{self.name.value}' is enabled but credentials are missing."
             if is_prod:
                 raise ValueError(msg)
-            warnings.warn(
-                f"[{env}] {msg} Will fail if pipeline attempts to connect.",
-                UserWarning,
-                stacklevel=1,
-            )
+            _logger.warning(f"[{env}] {msg} Will fail if pipeline attempts to connect.")
 
         if self.requires_passphrase and not self.has_passphrase:
             msg = f"Exchange '{self.name.value}' requires a passphrase."
             if is_prod:
                 raise ValueError(msg)
-            warnings.warn(
-                f"[{env}] {msg} Passphrase missing.",
-                UserWarning,
-                stacklevel=1,
-            )
+            _logger.warning(f"[{env}] {msg} Passphrase missing.")
         return self
 
     @property
@@ -862,7 +856,7 @@ class AppConfig(StrictBaseModel):
     def warn_if_no_datasets(self) -> AppConfig:
         """Emite warning si ningún dataset está habilitado."""
         if not self.datasets.any_active:
-            warnings.warn("No datasets enabled.", UserWarning, stacklevel=1)
+            _logger.warning("No datasets enabled.")
         return self
 
     @property
