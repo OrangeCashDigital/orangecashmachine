@@ -154,7 +154,7 @@ class TradeTrackerConsumer:
             self._log.error("payload inválido — descartado | error={}", exc)
             return True
 
-        key = f"{_DEDUPE_KEY_PREFIX}{payload.event_id}"
+        key = f"order:dedupe:{payload.order_id}"
         token = str(uuid.uuid4())
 
         # 1. Reclamación atómica
