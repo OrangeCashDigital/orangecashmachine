@@ -1,6 +1,6 @@
-import pytest
 from typing import Any
 
+import pytest
 from trading.application.oms import OMS
 from trading.domain.risk.models import DrawdownConfig, OrderLimits, PositionConfig, RiskConfig
 from trading.risk.manager import RiskManager

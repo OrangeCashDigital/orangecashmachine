@@ -299,7 +299,7 @@ def test_backtest_transport_integration() -> None:
     from trading.domain.strategies.base import Signal
 
     root = TradingCompositionRoot(
-        trading=_trading_config(strategy_name="fake"),
+        trading=_trading_config(strategy_name="ema_crossover"),
         risk=_risk_config(),
         portfolio=_FakePortfolio(),
         rebalance_port=RebalanceService(),
