@@ -119,6 +119,7 @@ KAFKA_CONSUMER_HEARTBEAT_MS: str = "KAFKA_CONSUMER_HEARTBEAT_MS"
 """Intervalo de heartbeat del consumer en ms. Default: 10000"""
 
 KAFKA_AUTO_OFFSET_RESET: str = "KAFKA_AUTO_OFFSET_RESET"
+KAFKA_REQUEST_TIMEOUT_MS: str = "KAFKA_REQUEST_TIMEOUT_MS"
 """earliest (replay desde inicio) | latest (solo nuevos). Default: earliest"""
 
 # =============================================================================
@@ -176,6 +177,7 @@ _ENV_VAR_NAMES: frozenset[str] = frozenset(
         KAFKA_CONSUMER_SESSION_TIMEOUT_MS,
         KAFKA_CONSUMER_HEARTBEAT_MS,
         KAFKA_AUTO_OFFSET_RESET,
+        KAFKA_REQUEST_TIMEOUT_MS,
     }
 )
 
