@@ -37,7 +37,6 @@ Principios: SOLID · KISS · DRY · SafeOps
 
 from __future__ import annotations
 
-import contextlib
 import threading
 import uuid
 from datetime import datetime
@@ -90,8 +89,8 @@ class TradeTracker:
         if self._dedupe_store:
             # 1. Reclamación atómica
             token = str(uuid.uuid4())
-            key = f"order:{order.order_id}"
-            
+            key = f"order:dedupe:{order.order_id}"
+
             try:
                 # Usar ttl 30 días = 30 * 24 * 3600
                 claimed = self._dedupe_store.try_claim(key, token, 2592000)
@@ -100,24 +99,22 @@ class TradeTracker:
                     return
             except Exception as exc:
                 self._log.error("dedupe_store fallo al reclamar | order_id={} error={}", order.order_id, exc)
-                raise # Fail-closed: Propagar para que el OMS sepa del fallo
-            
+                raise  # Fail-closed: Propagar para que el OMS sepa del fallo
+
             try:
                 self._process_fill(order)
                 # Confirmar
                 if not self._dedupe_store.confirm_processed(key, token, 2592000):
-                     raise Exception("fallo al confirmar procesamiento")
+                    raise Exception("fallo al confirmar procesamiento")
             except Exception as exc:
                 self._log.error("on_fill error | order_id={} error={}", order.order_id, exc)
                 try:
                     self._dedupe_store.release_claim(key, token)
-                except Exception:
-                    pass
-                raise # Propagar para que el OMS sepa del fallo
+                except Exception as release_exc:
+                    self._log.warning("release_claim failed | key={} error={}", key, release_exc)
+                raise  # Propagar para que el OMS sepa del fallo
         else:
             self._process_fill(order)
-
-
 
     # ------------------------------------------------------------------
     # Public API
@@ -273,6 +270,14 @@ class TradeTracker:
         """
         # Deduplicación pre-vuelo: si ya conocemos este ID, no procesar.
         tid = trade_id or settlement.order_id
+        if self._dedupe_store:
+            key = f"trade:{tid}"
+            try:
+                if self._dedupe_store.get_raw(key) == "processed":
+                    return None
+            except Exception as exc:
+                self._log.warning("fallo al consultar dedupe persistente | trade_id={} error={}", tid, exc)
+
         with self._lock:
             if any(t.trade_id == tid for t in self._closed):
                 return None
@@ -292,6 +297,7 @@ class TradeTracker:
             return None
 
         self._append_trade(trade)
+
         # _append_trade podría haberlo ignorado si se coló una carrera,
         # verificamos si el último es el que acabamos de intentar meter.
         with self._lock:

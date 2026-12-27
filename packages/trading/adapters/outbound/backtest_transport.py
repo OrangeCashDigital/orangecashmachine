@@ -33,7 +33,7 @@ class BacktestTransport:
         # Aplicar slippage al precio
         slippage_factor = 1.0 + (self._slippage_pct if side == "buy" else -self._slippage_pct)
         effective_price = self._fill_price * slippage_factor
-        
+
         # Calcular fees sobre el valor total ejecutado
         fees = qty * effective_price * self._fees_pct
         state = OrderState(

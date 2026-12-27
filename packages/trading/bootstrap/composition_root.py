@@ -625,9 +625,7 @@ class TradingCompositionRoot:
             capital_usd=self._trading.capital_usd,
         )
 
-        transport = BacktestTransport(
-            fill_price=fill_price, fees_pct=fees_pct, slippage_pct=slippage_pct
-        )
+        transport = BacktestTransport(fill_price=fill_price, fees_pct=fees_pct, slippage_pct=slippage_pct)
         executor = LiveExecutor(
             capital_usd=self._trading.capital_usd,
             transport=transport,

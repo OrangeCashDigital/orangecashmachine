@@ -58,11 +58,6 @@ class MockDedupeStore:
         if self.data.get(key) == f"processing:{token}":
             del self.data[key]
 
-    def get_raw(self, key: str) -> Optional[str]:
-        if self.fail:
-            raise Exception("Redis down")
-        return self.data.get(key)
-
 
 class MockPortfolio:
     def __init__(self, positions=()):
@@ -124,12 +119,11 @@ class TestTradeTrackerDedupe:
         order = Order(
             order_id="t2", symbol="BTC/USDT", side=OrderSide.SELL, quantity=1.0, size_pct=0.1, signal=MagicMock()
         )
-        
+
         # Si falla, debe propagar la excepción (fail-closed)
         with pytest.raises(Exception, match="Redis down"):
             tracker.on_fill(order)
         assert tracker.trade_count == 0
-
 
     @pytest.mark.asyncio
     async def test_concurrencia_mismo_trade_id(self, tracker, mock_dedupe):

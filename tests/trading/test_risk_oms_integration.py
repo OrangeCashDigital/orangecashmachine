@@ -1,3 +1,4 @@
+import pytest
 from typing import Any
 
 from trading.application.oms import OMS
@@ -57,3 +58,32 @@ def test_risk_manager_blocks_order():
     print(f"DEBUG: order returned: {order}")
     assert order is None  # Rechazada por riesgo
 
+
+@pytest.mark.parametrize(
+    "capital,min_order_usd,max_order_usd,max_position_pct,expected_reason",
+    [
+        # order_too_large: 100 * 0.1 = 10.0 > 4.0
+        (100.0, 1.0, 4.0, 0.1, "order_too_large"),
+        # order_too_small: 100 * 0.001 = 0.1 < 1.0
+        (100.0, 1.0, 1000.0, 0.001, "order_too_small"),
+    ],
+)
+def test_risk_rejects_order_by_size(capital, min_order_usd, max_order_usd, max_position_pct, expected_reason):
+    config = RiskConfig(
+        position=PositionConfig(max_position_pct=max_position_pct, max_open_positions=1),
+        order=OrderLimits(min_order_usd=min_order_usd, max_order_usd=max_order_usd),
+    )
+    risk = RiskManager(config=config, capital_usd=capital)
+
+    class Signal:
+        symbol = "BTC/USDT"
+        direction = "buy"
+        quantity = 1.0
+        price = type("obj", (), {"value": 50000.0})()
+        confidence = 1.0
+        is_actionable = True
+
+    decision = risk.evaluate(Signal())
+    assert decision.approved is False
+    assert decision.reason.startswith(expected_reason)
+    print(f"DEBUG: {expected_reason} rejected correctly with reason: {decision.reason}")
