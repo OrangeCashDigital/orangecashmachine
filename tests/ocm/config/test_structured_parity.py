@@ -26,10 +26,24 @@ Hydra que no son módulos (base, schema:*, env:*, _self_).
 
 from __future__ import annotations
 
-import yaml
+import os
 
-from ocm.config.hydra_loader import _MODULE_GLOBS
+import pytest
+import yaml
+from app.cli.main import _register_structured_configs
+from hydra import compose, initialize_config_dir
+
+from ocm.config.hydra_loader import (
+    _MODULE_GLOBS,
+    hydra_cfg_to_appconfig,
+    load_appconfig_standalone,
+)
+from ocm.config.loader import env_resolver
+from ocm.config.schema import AppConfig
 from shared.utils.repo import repo_root
+
+# Hydra needs the Structured Config nodes registered before composing config.
+_register_structured_configs()
 
 # Elementos de config.yaml defaults que NO son módulos `.yaml` mergeables por
 # el standalone loader — directivas de Hydra o el archivo raíz (cargado
@@ -95,3 +109,28 @@ def test_portfolio_declared_in_both_paths() -> None:
     """B-09: portfolio debe estar en config.yaml y en _MODULE_GLOBS."""
     assert "portfolio/portfolio.yaml" in _config_yaml_modules()
     assert "portfolio/portfolio.yaml" in _module_glob_set()
+
+
+@pytest.fixture
+def _isolated_config_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in list(os.environ):
+        if key.startswith(("OCM_", "REDIS_", "KAFKA_", "BYBIT_", "KUCOIN_")):
+            monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(env_resolver, "bootstrap_dotenv", lambda: None)
+    monkeypatch.setattr(env_resolver, "load_dotenv_for_env", lambda _env: None)
+
+
+def _compose_appconfig(env: str) -> AppConfig:
+    config_dir = str(repo_root() / "config")
+    with initialize_config_dir(config_dir=config_dir, version_base="1.3"):
+        cfg = compose(config_name="config", overrides=[f"env={env}"])
+    return hydra_cfg_to_appconfig(cfg)
+
+
+def test_hydra_and_standalone_produce_same_appconfig_for_test_env(
+    _isolated_config_env: None,
+) -> None:
+    hydra_config = _compose_appconfig("test")
+    standalone_config = load_appconfig_standalone(env="test", write_snapshot=False)
+
+    assert hydra_config.model_dump() == standalone_config.model_dump()

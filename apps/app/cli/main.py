@@ -78,7 +78,13 @@ from market_data.ports.outbound.observability import MetricsPusherPort
 
 from app.cli._bootstrap import install_sigterm_handler
 from app.cli.entrypoint import run as _default_pipeline_runner
+from ocm.config.env_vars import OCM_ENV
 from ocm.config.hydra_loader import load_appconfig_from_hydra, resolve_explicit_env
+from ocm.config.loader.env_resolver import (
+    bootstrap_dotenv,
+    load_dotenv_for_env,
+    resolve_env,
+)
 from ocm.config.loader.exceptions import (
     ConfigurationError,
     ConfigValidationError,
@@ -172,14 +178,15 @@ def run_application(
 
     setup_observability(config, validate_only=run_cfg.validate_only)
 
-    # Fail-Fast en mismatch de entorno; Fail-Soft en errores inesperados del validator
+    # Fail-Fast ante mismatch de entorno o error inesperado del validator
     try:
         EnvironmentValidator().check(config, run_cfg)
     except EnvironmentMismatchError as exc:
         log.critical("environment_validation_failed", error=str(exc))
         return 1
     except Exception as exc:
-        log.warning("environment_validator_skipped", error=str(exc))
+        log.critical("environment_validation_failed", error=str(exc))
+        return 1
 
     if run_cfg.validate_only:
         log.info("validation_complete", status="ok")
@@ -221,12 +228,56 @@ from shared.utils.repo import repo_root as _repo_root
 _CONFIG_DIR = str(_repo_root() / "config")
 
 
+def _explicit_env_values(argv: list[str] | None = None) -> list[str]:
+    """Return every ``env=`` value passed explicitly to Hydra.
+
+    Hydra overrides arrive as ``env=production`` (or ``+env=...`` for a new
+    group). Multirun may carry a comma-separated list; the guard treats any
+    production value as production.
+    """
+    args = sys.argv[1:] if argv is None else argv
+    values: list[str] = []
+    for arg in args:
+        for prefix in ("env=", "+env="):
+            if arg.startswith(prefix):
+                raw = arg[len(prefix) :]
+                values.extend(part.strip() for part in raw.split(",") if part.strip())
+    return values
+
+
+def _prepare_hydra_environment(argv: list[str] | None = None) -> None:
+    """Load dotenv and make the Hydra environment selection explicit.
+
+    Resolution follows ``RunConfig.from_env`` / ``env_resolver.resolve_env``:
+    explicit CLI ``env=`` > ``OCM_ENV`` (process or dotenv) >
+    ``settings.yaml`` > ``development``. When the caller did not pass
+    ``env=``, append the resolved value to Hydra's argv so Hydra and
+    ``RunConfig`` cannot disagree.
+    """
+    bootstrap_dotenv()
+
+    explicit_envs = _explicit_env_values(argv)
+    if explicit_envs:
+        if len(explicit_envs) == 1:
+            load_dotenv_for_env(explicit_envs[0])
+        return
+
+    env = resolve_env()
+    load_dotenv_for_env(env)
+
+    if argv is None:
+        sys.argv.append(f"env={env}")
+    else:
+        argv.append(f"env={env}")
+
+
 @hydra.main(config_path=_CONFIG_DIR, config_name="config", version_base="1.3")
 def hydra_main(cfg: DictConfig) -> None:
     """Entry point de Hydra.
 
-    Hydra compone: ``base.yaml → env/{env}.yaml → settings.yaml``
-    y resuelve todas las interpolaciones ``${oc.env:VAR,default}``.
+    Hydra compone ``base.yaml → módulos → env/{env}.yaml`` y resuelve todas
+    las interpolaciones ``${oc.env:VAR,default}``. ``settings.yaml`` queda
+    fuera de AppConfig: solo alimenta el fallback de ``resolve_env``.
 
     BC-51: este es el único cuerpo de función fuera de ``ocm.config`` que
     recibe un ``DictConfig`` crudo. Su única navegación directa es delegar
@@ -270,15 +321,21 @@ def hydra_main(cfg: DictConfig) -> None:
 
 
 def _reject_cfg_job_in_production() -> None:
-    """B-04/H-06: bloquea `--cfg` en producción.
+    """B-04/H-06: bloquea ``--cfg`` en producción.
 
-    Hydra imprime el DictConfig resuelto (OmegaConf pre-Pydantic) SIN redactar
-    SecretStr, exponiendo credenciales a stdout (poca de antes en AGENTS.md).
-    En el entorno de producción, `--cfg job`/`--cfg all` se bloquea.
+    Hydra imprime el DictConfig resuelto (OmegaConf pre-Pydantic) sin redactar
+    ``SecretStr``. Se comprueba tanto ``OCM_ENV`` como un ``env=production``
+    explícito: el override de CLI también compone producción.
     """
-    if not any(a == "--cfg" or a.startswith("--cfg=") for a in sys.argv):
+    from hydra._internal.utils import get_args_parser
+
+    args, _ = get_args_parser().parse_known_args(sys.argv[1:])
+    if args.cfg is None and args.info is None:
         return
-    if os.environ.get("OCM_ENV", "development") == "production":
+
+    explicit_envs = _explicit_env_values()
+    process_env = os.environ.get(OCM_ENV, "development")
+    if process_env == "production" or "production" in explicit_envs:
         logger.critical(
             "--cfg_bloqueado_en_produccion",
             reason="--cfg dumpa SecretStr sin redactar (Hydra OmegaConf pre-Pydantic)",
@@ -287,16 +344,17 @@ def _reject_cfg_job_in_production() -> None:
 
 
 def main() -> None:
-    """Punto de entrada del script ``ocm`` definido en pyproject.toml.
+    """Punto de entrada del script ``ocm`` definido en pyproject.toml."""
+    # 1. Cargar .env y resolver el entorno antes de interactuar con Hydra.
+    _prepare_hydra_environment()
 
-    Exit codes:
-        0   — éxito o validate-only OK.
-        1   — error de configuración o fallo del pipeline.
-        2   — `--cfg` bloqueado en producción (B-04/H-06).
-        130 — interrupción por teclado (SIGINT / Ctrl-C) o SIGTERM.
-    """
-    install_sigterm_handler()  # SafeOps (R14/H8): SIGTERM → KeyboardInterrupt → 130
-    _reject_cfg_job_in_production()  # Guard B-04: nunca dump de config segura en prod
+    # 2. Guard de seguridad (B-04/H-06) — bloquear antes de inicializar nada.
+    _reject_cfg_job_in_production()
+
+    # 3. Inicializar handlers.
+    install_sigterm_handler()
+
+    # 4. Hydra main.
     try:
         hydra_main()
     except KeyboardInterrupt:

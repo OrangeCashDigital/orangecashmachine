@@ -358,6 +358,10 @@ class RiskManager:
         if halted:
             return RiskDecision(False, f"system_halted:{halt_r}")
 
+        # 1.5 — capital insuficiente
+        if self._capital_usd <= 0:
+            return RiskDecision(False, "insufficient_capital")
+
         # 2 — señal accionable
         if not signal.is_actionable:
             return RiskDecision(False, "signal_not_actionable")
