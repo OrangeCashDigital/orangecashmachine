@@ -10,7 +10,7 @@ from __future__ import annotations
 import jwt as pyjwt
 from api.auth.jwt import create_token, verify_token
 
-_SECRET = "test-secret"
+_SECRET = "test-secret-must-be-32-bytes-min-for-hs256"  # gitleaks:allow
 _ALGORITHM = "HS256"
 
 
@@ -62,7 +62,7 @@ def test_tampered_signature_returns_none() -> None:
 
 def test_wrong_secret_returns_none() -> None:
     """Secreto distinto -> InvalidSignatureError -> None."""
-    token = create_token({"sub": "operator"}, "other-secret", algorithm=_ALGORITHM)
+    token = create_token({"sub": "operator"}, "other-secret-must-be-32-bytes-min-for-hs256", algorithm=_ALGORITHM)
 
     assert verify_token(token, _SECRET, algorithm=_ALGORITHM) is None
 

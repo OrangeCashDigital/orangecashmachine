@@ -1,6 +1,8 @@
 # ADR-0051: Sustitución de `python-jose` por `PyJWT` en apps/api
 
-**Estado:** ACEPTADO por decisión humana D-OCM-07b (2026-10-07) — implementación pendiente de aplicación autorizada
+**Estado:** ACEPTADO
+
+**Implementado:** 2026-12-27 (aceptado por D-OCM-07b, 2026-10-07)
 **Decisión humana asociada:** D-OCM-07b = OPCIÓN A — sustitución `python-jose` → `PyJWT`
 **Fecha:** 2026-10-07
 **Bounded context(s) afectado(s):** apps/api (gateway experimental)
