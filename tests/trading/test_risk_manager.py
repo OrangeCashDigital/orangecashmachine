@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from trading.domain.risk.models import (
@@ -33,7 +34,43 @@ def _signal(direction: str = "buy", confidence: float = 0.9) -> Signal:
     )
 
 
-# ── Required scenarios ──────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "expected,capital,setup",
+    [
+        ("order_too_small", 100.0, {"min_order_usd": 20.0}),
+        ("insufficient_capital", 0.0, {}),
+        ("signal_not_actionable", 100.0, {"actionable": False}),
+        ("confidence_too_low", 100.0, {"confidence": 0.1}),
+        ("max_positions_reached", 100.0, {"held": 1}),
+        ("system_halted:daily_drawdown:", 100.0, {"pnls": [-15.0]}),
+        ("system_halted:total_drawdown:", 100.0, {"pnls": [-7.0, None, -7.0]}),
+    ],
+)
+def test_risk_rejects_by_canonical_reason(expected, capital, setup):
+    cfg = RiskConfig(
+        position=PositionConfig(max_position_pct=0.1, max_open_positions=1),
+        order=OrderLimits(min_order_usd=setup.get("min_order_usd", 1.0), max_order_usd=1000.0),
+        signal_filter=SignalFilterConfig(min_confidence=0.8),
+        drawdown=DrawdownConfig(max_daily_drawdown_pct=0.1, max_total_drawdown_pct=0.1, halt_on_breach=True),
+    )
+    risk = RiskManager(config=cfg, capital_usd=capital)
+    for i in range(setup.get("held", 0)):
+        risk.record_position(f"POS_{i}", 1.0, 100.0)
+    for pnl in setup.get("pnls", []):
+        if pnl is None:
+            risk.reset_daily()
+        else:
+            risk.record_close(pnl_usd=pnl)
+    signal = SimpleNamespace(
+        direction="buy",
+        confidence=setup.get("confidence", 0.9),
+        is_actionable=setup.get("actionable", True),
+    )
+
+    decision = risk.evaluate(signal)
+
+    assert decision.approved is False
+    assert decision.reason.startswith(expected)
 
 
 def test_sizing_within_limits_returns_approved() -> None:

@@ -369,3 +369,162 @@ Complementa R-GIT-5 (que ya establece `--admin` como human-only).
 - Si `false`: `--admin` es válido solo cuando todos los checks están verdes
   y el único bloqueante son reviews pendientes.
 - **Nunca** `--admin` para saltarse checks rojos.
+
+## Clarificación sobre "DETIENE y reporta" (override local)
+
+Las reglas del proyecto que dicen "DETIENE y reporta al humano" o
+"stop and report" aplican SOLO a bloqueos reales verificables.
+Un bloqueo real requiere, obligatoriamente, los tres elementos:
+
+  1) comando exacto ejecutado
+  2) exit code numérico
+  3) stderr literal (no parafraseado)
+
+Sin esos tres elementos, NO existe bloqueo y NO se aplica "DETIENE y
+reporta". En su lugar aplican las reglas globales de
+~/.config/opencode/AGENTS.md:
+  - Prohibido narrar en futuro ("procederé", "implementaré").
+  - Prohibido entregar "informes intermedios" o "estado: IN_PROGRESS".
+  - Si el agente está ejecutando una tarea, CONTINÚA hasta terminarla
+    o hasta encontrar un bloqueo real con los tres elementos arriba.
+  - "Gate before reporting done" se cumple ejecutando los comandos y
+    pegando su output literal; NO es una excusa para detenerse antes.
+
+Los gates de seguridad legítimos siguen vigentes:
+  - Hooks que modifican archivos: DETIENE y reporta (correcto).
+  - push / commit --amend: requieren confirmación humana (correcto).
+  - BLOCKED real con error literal: DETIENE y reporta (correcto).
+
+La prohibición de narrar en futuro y de entregar reportes intermedios
+es una regla transversal que NO se ve relajada por ninguna regla del
+proyecto. Si hay conflicto percibido, aplica esta sección.
+
+## Compactación no es entrega
+
+Un "compaction summary" es un punto de partida, NO un entregable.
+Si el agente retoma tras una compactación y el resumen enumera
+"Remaining Tasks" o "Work in progress", esas tareas DEBEN ejecutarse
+en el mismo turno. Enumerar tareas pendientes sin ejecutarlas es una
+entrega inválida, igual que un "informe intermedio".
+
+## Protocolo de cambio de comportamiento (aprendizaje 2026-12-27)
+
+### A. Cambios de comportamiento explícitos
+
+Al cambiar el comportamiento de un método público (p.ej. clamp → reject):
+
+1. Buscar TODOS los tests que asertan el comportamiento viejo:
+   `grep -rn "<nombre_del_metodo_or_reason>" tests/`.
+2. Actualizar o eliminar los tests obsoletos EN EL MISMO cambio.
+3. Prohibido dejar tests contradictorios en la suite. Si coexisten
+   `test_foo_clamps_X` y `test_foo_rejects_X`, uno es falso. Resolver
+   la contradicción antes de commitear (leer ADRs, git log de cada
+   test, comentarios en el método).
+4. Un cambio de comportamiento (clamp → reject, allow → deny, etc.) es
+   decisión arquitectónica: documentar en ADR o commit message, no
+   silenciosamente en un "wip: snapshot".
+5. NO debilitar tests ni invertir asserts para que pasen. Si un test
+   tiene nombre `*_clamps_*` y el código rechaza, el test describe
+   comportamiento obsoleto y hay que reescribirlo o eliminarlo —
+   nunca invertir su assert sin actualizar el nombre.
+
+### B. Setup de tests contra schemas pydantic
+
+Antes de construir `PositionConfig`, `RiskConfig`, etc. con valores
+específicos, verificar las restricciones del schema:
+
+    grep -n "class PositionConfig" packages/
+    grep -n "max_open_positions\|max_position_pct\|Field(" packages/trading/domain/risk/models.py
+
+Un `ValidationError` en un fixture es **bug del test**, no del schema.
+No relajar `Field(..., ge=)` para que el test pase. Corregir el valor
+en el test (p.ej. `max_open_positions=0` → `1` si el mínimo es 1).
+
+### C. Reporte honesto antes de "completado"
+
+Si `uv run pytest tests/ -q` reporta fallos al final del turno:
+
+- **Fallos preexistentes** (existen en HEAD^): reportarlos
+  explícitamente con `git log -1 -- <archivo_test>` y `git show
+  HEAD^:<archivo_test>` para evidenciar que son deuda técnica anterior.
+  NO mezclar su arreglo con el cambio actual. NO declarar "Work
+  Completed" — usar `BLOCKED: <razón>` o `AVANCE PARCIAL: fix X,
+  bloqueado por Y preexistente`.
+- **Regresiones** (no existían en HEAD^): el trabajo NO está completo.
+  Arreglar o revertir el cambio.
+
+Frases inválidas como cierre cuando hay tests rojos:
+  - "30/30 tests pasan" (si la suite total tiene 259 y 3 fallan,
+    es engañoso por omisión)
+  - "Work Completed" (si HEAD tiene fallos introducidos por el cambio)
+  - "Riesgo residual: tests rotos" (si el cambio los rompió)
+
+### D. Uso seguro de git stash para comparar versiones
+
+Cuando uses `git stash` para probar HEAD^ vs HEAD:
+
+- `git stash push -m "temp"` → SOLO tracked modificados.
+- NUNCA `git stash push --include-untracked` si hay untracked
+  valiosos (archivos nuevos, stubs en progreso, tests creados).
+- Verificar `git status --porcelain` ANTES y DESPUÉS del `stash pop`
+  para confirmar que no se perdió nada.
+- Al hacer checkout para probar HEAD^, usar archivos explícitos
+  (`git checkout HEAD^ -- <archivos>`), NUNCA `git checkout HEAD^ .`
+  que revertiría todo.
+- Al invocar pytest tras el checkout, tener en cuenta que tests
+  AÑADIDOS en HEAD no existirán en HEAD^. Excluirlos del comando o
+  usar `--ignore=<archivo>` según el caso; "no tests ran" es señal
+  de este problema, no de un fallo real.
+
+### E. Compaction summary como contrato verificable
+
+Un "Work Completed" en un compaction summary NO es evidencia. Antes
+de continuar desde ese estado:
+
+    # Verificar cada afirmación antes de actuar sobre ella
+    grep -rn "tabla_o_clase_que_el_resumen_afirma" packages/ shared/
+    git log --oneline -3 -- <archivo_que_el_resumen_afirma_modificado>
+    git show <commit_hash_citado> --stat 2>/dev/null || echo "commit no existe"
+
+Si el resumen dice "commit c7bf346" y ese commit trata de OTRA cosa,
+el resumen está fabricado. Tratarlo como hipótesis, no como estado.
+
+## F. CWD en multi-worktree
+
+Este repo usa git worktrees en `~/trading/ocm-*` + el principal en
+`~/trading/orangecashmachine`. Antes de ejecutar cualquier comando
+git/pytest, verificar el directorio actual:
+
+    pwd
+    git rev-parse --show-toplevel 2>/dev/null || echo "NO es repo git"
+
+Si `pwd` es `~/trading` (padre) y no `~/trading/orangecashmachine`,
+todos los comandos git fallan con "no es un repositorio git" y pytest
+con "file or directory not found". Es error de CWD, no de código.
+Antes de diagnosticar un fallo, confirmar CWD.
+
+Para operaciones en otro worktree, usar `git -C <path> <cmd>` en vez
+de asumir CWD:
+
+    git -C ~/trading/ocm-hang status --porcelain
+    git -C ~/trading/ocm-hang log --oneline -3
+
+## G. Coverage FAIL en pytest subsets
+
+El gate de coverage del proyecto (48%) solo es válido con la suite
+completa (`pytest tests/`). Al correr un subset:
+
+    uv run pytest tests/trading/ -q
+
+el total cae a ~20% (o ~5% para un solo test) porque `apps/`,
+`ocm/`, `packages/market_data/` quedan al 0%. El gate dispara:
+
+    FAIL Required test coverage of 48.0% not reached. Total coverage: 5.03%
+
+Es FALSO POSITIVO. Para diagnosticar subsets, usar `--no-cov`:
+
+    uv run pytest tests/trading/ -q --no-cov
+
+Solo correr `pytest tests/ -x -q` (sin --no-cov) antes de commitear,
+para validar el gate real. Es el "Gate before reporting done" del
+AGENTS.md original.
