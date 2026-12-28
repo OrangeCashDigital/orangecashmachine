@@ -10,7 +10,7 @@ from __future__ import annotations
 import jwt as pyjwt
 from api.auth.jwt import create_token, verify_token
 
-_SECRET = "test-secret-must-be-32-bytes-min-for-hs256"
+_SECRET = "test-secret-must-be-32-bytes-min-for-hs256"  # gitleaks:allow
 _ALGORITHM = "HS256"
 
 
