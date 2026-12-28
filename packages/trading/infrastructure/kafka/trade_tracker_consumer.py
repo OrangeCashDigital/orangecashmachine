@@ -56,7 +56,7 @@ from trading.analytics.trade_tracker import TradeTracker
 from trading.domain.models.settlement import FeeStatus, Settlement
 from trading.ports.outbound.dedupe_store import DedupeStorePort
 
-_DEDUPE_KEY_PREFIX = "order:seen:"
+_DEDUPE_KEY_PREFIX = "order:dedupe:"
 _DEDUPE_TTL_SECONDS = 30 * 24 * 60 * 60  # 30 días == retention de orders.filled
 
 

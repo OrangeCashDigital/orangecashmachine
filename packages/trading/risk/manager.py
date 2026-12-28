@@ -60,6 +60,7 @@ from typing import Any, Optional
 from loguru import logger
 
 from shared.contracts.boundaries import (
+    BalancePort,
     SignalProtocol,
 )  # DIP — risk depende de abstraccion
 from trading.domain.risk.models import RiskConfig
@@ -113,9 +114,11 @@ class RiskManager:
         self,
         config: Optional[RiskConfig] = None,
         capital_usd: float = 10_000.0,
+        balance_port: Optional[BalancePort] = None,
     ) -> None:
         self._config = config or RiskConfig()
         self._capital_usd = capital_usd
+        self._balance_port = balance_port
         self._lock = threading.Lock()
 
         # Estado mutable — SIEMPRE mutado bajo _lock
@@ -398,6 +401,10 @@ class RiskManager:
                     reason = f"total_drawdown_breached:{self._total_pnl_usd / self._capital_usd:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
+
+        # 6.5 — símbolo permitido
+        if cfg.allowed_symbols is not None and signal.symbol not in cfg.allowed_symbols:
+            return RiskDecision(False, f"symbol_not_allowed:{signal.symbol}")
 
         # 7 — sizing en USD (solo aperturas). Una reducción se exime del
         # min/max de orden de ENTRADA: su notional lo define la posición, no
