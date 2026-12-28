@@ -23,8 +23,10 @@ Orden de resolución de ``debug``
 
 Orden de resolución de ``env``
 ------------------------------
+Sin argumento explícito, ``resolve_env`` carga dotenv antes de leer ``OCM_ENV``
+(sin sobrescribir variables ya definidas). La cascada es:
 1. Argumento explícito (CLI / tests).
-2. ``OCM_ENV``.
+2. ``OCM_ENV`` (proceso o dotenv).
 3. ``settings.yaml → environment.default_env``.
 4. ``"development"`` (fallback final).
 

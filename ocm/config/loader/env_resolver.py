@@ -60,9 +60,18 @@ class EnvResolver:
 # DOTENV BOOTSTRAP (CRÍTICO)
 # --------------------------------------------------
 def bootstrap_dotenv() -> None:
-    """Carga .env antes de construir RunConfig."""
+    """Carga .env antes de resolver el entorno o construir RunConfig.
+
+    ``python-dotenv`` usa ``override=False``: las variables ya presentes en el
+    proceso siempre ganan. La carga es idempotente; ``resolve_env`` puede
+    invocarla sin duplicar efectos ni logs.
+    """
     p = Path(".env")
     if not p.exists():
+        return
+
+    canon = str(p.resolve())
+    if canon in _DOTENV_LOADED_FILES:
         return
 
     before = os.environ.get(_OCM_ENV_VAR)
@@ -73,14 +82,22 @@ def bootstrap_dotenv() -> None:
         _DOTENV_INJECTED.add(after)
 
     # Registrar en guard de idempotencia para que load_dotenv_for_env lo salte
-    _DOTENV_LOADED_FILES.add(str(p.resolve()))
+    _DOTENV_LOADED_FILES.add(canon)
 
     # pre_log: loguru no tiene sinks aún — va a stderr + buffer para replay
     pre_log("config.dotenv_bootstrap", file=str(p), override=False)
 
 
 def load_dotenv_for_env(env: str) -> None:
-    """Carga archivos .env específicos del entorno. Idempotente por diseño."""
+    """Carga archivos dotenv del entorno y fija ``OCM_ENV`` al entorno efectivo.
+
+    ``env`` ya fue resuelto por ``resolve_env``. Fijarlo antes de cargar los
+    archivos evita que un ``OCM_ENV`` distinto en dotenv contradiga la
+    configuración que se está cargando. Los archivos usan ``override=False``:
+    las variables ya presentes en el proceso no se sobrescriben.
+    """
+    os.environ[_OCM_ENV_VAR] = env
+
     for filename in (".env", f".env.{env}", f".env.{env}.local"):
         p = Path(filename)
         if not p.exists():
@@ -146,18 +163,25 @@ def read_default_env_from_settings(config_dir: Optional[Path] = None) -> Optiona
 # --------------------------------------------------
 def resolve_env(explicit_env: Optional[str] = None, config_dir: Optional[Path] = None) -> str:
     """
-    Cascada de resolución de entorno activo.
+    Cascada única de resolución del entorno activo.
 
-    Prioridad:
-    1. explicit
-    2. env_var
-    3. dotenv
-    4. settings_yaml
-    5. default
+    Sin entorno explícito, dotenv se carga antes de leer ``OCM_ENV`` (sin
+    sobrescribir variables ya definidas) para que el archivo participe en la
+    resolución. Prioridad efectiva:
+
+    1. explicit (CLI / caller)
+    2. OCM_ENV (proceso o dotenv, sin override)
+    3. settings.yaml → environment.default_env
+    4. development
     """
     if explicit_env:
         pre_log("config.env_resolved", source="explicit", value=explicit_env)
         return explicit_env
+
+    # Sólo hace falta cargar dotenv cuando OCM_ENV puede participar en la
+    # resolución. Con un entorno explícito, el caller carga los archivos
+    # específicos (y fija OCM_ENV) mediante load_dotenv_for_env.
+    bootstrap_dotenv()
 
     if ocm := os.getenv(_OCM_ENV_VAR):
         if ocm not in _ALLOWED_ENVS:

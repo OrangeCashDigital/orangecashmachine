@@ -9,6 +9,7 @@ environment:
 
 pipeline:
   historical:
+    auto_lookback_days: 3650     # explícito en prod — no heredar los 7 días de development
     max_concurrent_tasks: null   # resuelto en código — máximo disponible
     backfill_mode: false
 
