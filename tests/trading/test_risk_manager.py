@@ -41,7 +41,9 @@ def _signal(direction: str = "buy", confidence: float = 0.9) -> Signal:
         ("insufficient_capital", {"capital_usd": 0.0, "size_pct": 0.1}, {}),
         ("signal_not_actionable", {"capital_usd": 100.0}, {"is_actionable": False}),
         ("confidence_too_low", {"capital_usd": 100.0}, {"confidence": 0.1}),
-        ("max_positions_reached", {"capital_usd": 100.0, "max_open_positions": 0}, {}),
+        ("max_positions_reached", {"capital_usd": 100.0, "max_open_positions": 1}, {"fill_existing_positions": 1}),
+        ("daily_drawdown_breached", {"capital_usd": 100.0, "daily_pnl": -15.0}, {}),
+        ("total_drawdown_breached", {"capital_usd": 100.0, "total_pnl": -20.0}, {}),
     ],
 )
 def test_risk_rejects_by_canonical_reason(reason_code, risk_setup, signal_mods):
@@ -55,9 +57,25 @@ def test_risk_rejects_by_canonical_reason(reason_code, risk_setup, signal_mods):
         order=OrderLimits(
             min_order_usd=risk_setup.get("min_order_usd", 1.0),
             max_order_usd=risk_setup.get("max_order_usd", 1000.0)
+        ),
+        drawdown=DrawdownConfig(
+            max_daily_drawdown_pct=0.1, 
+            max_total_drawdown_pct=0.1,
+            halt_on_breach=True
         )
     )
     risk = RiskManager(config=cfg, capital_usd=capital)
+    
+    # Simular posiciones existentes
+    for i in range(signal_mods.get("fill_existing_positions", 0)):
+        risk.record_position(f"POS_{i}", 1.0, 100.0)
+    
+    # Simular Drawdown
+    if "daily_pnl" in risk_setup:
+        risk.record_close(pnl_usd=risk_setup["daily_pnl"])
+    if "total_pnl" in risk_setup:
+        # pnl_usd se suma a daily y total
+        risk.record_close(pnl_usd=risk_setup["total_pnl"])
     
     class MockSignal:
         def __init__(self, mods):
