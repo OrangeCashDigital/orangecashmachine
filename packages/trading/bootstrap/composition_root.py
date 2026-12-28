@@ -44,6 +44,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Optional
 
 from loguru import logger
+
+from shared.contracts.boundaries import ExecutionGuardPort, FeatureSource, FreshnessPort
+from shared.contracts.stream_identity import (
+    StreamIdentityCatalog,
+    StreamProvider,
+)
+from shared.kafka.provenance import require_promoted
 from trading.domain.risk.models import (
     DrawdownConfig,
     OrderLimits,
@@ -57,25 +64,18 @@ from trading.ports.outbound.transport import (
     OrderTransport,
 )
 
-from shared.contracts.boundaries import ExecutionGuardPort, FeatureSource, FreshnessPort
-from shared.contracts.stream_identity import (
-    StreamIdentityCatalog,
-    StreamProvider,
-)
-from shared.kafka.provenance import require_promoted
-
 if TYPE_CHECKING:
     from portfolio.services.portfolio_service import PortfolioService
     from portfolio.services.rebalance_service import RebalanceSignal
+
+    from ocm.config.schema import ExchangeConfig, TradingConfig
+    from ocm.config.schema import RiskConfig as AppRiskConfig
+    from shared.contracts.boundaries import FreshnessSnapshot, RebalancePort
     from trading.analytics.trade_tracker import TradeTracker
     from trading.application.freshness_enforcement import FreshnessEnforcement
     from trading.application.oms import OMS
     from trading.engine import TradingEngine
     from trading.ports.inbound.freshness_consumer import FreshnessConsumerPort
-
-    from ocm.config.schema import ExchangeConfig, TradingConfig
-    from ocm.config.schema import RiskConfig as AppRiskConfig
-    from shared.contracts.boundaries import FreshnessSnapshot, RebalancePort
 
 __all__ = ["TradingCompositionRoot", "TradingRuntime"]
 

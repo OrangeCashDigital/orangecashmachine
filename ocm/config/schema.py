@@ -55,7 +55,7 @@ PIPELINE_TASK_TIMEOUT: int = 86_400
 class StrictBaseModel(BaseModel):
     """BaseModel inmutable con validación estricta."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
 
 class SupportedExchange(str, Enum):
