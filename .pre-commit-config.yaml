@@ -61,8 +61,8 @@ repos:
         pass_filenames: false
         stages: [pre-push]
       - id: pytest-pre-push
-        name: Pytest (suite completa, sin integration)
-        entry: uv run pytest tests/ -x -q -m "not integration"
+        name: Pytest (suite completa, sin integration) — coverage en CI
+        entry: uv run pytest tests/ -x -q -m "not integration" --no-cov
         language: system
         pass_filenames: false
         stages: [pre-push]
