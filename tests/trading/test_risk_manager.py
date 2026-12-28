@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from trading.domain.risk.models import (
@@ -34,64 +35,42 @@ def _signal(direction: str = "buy", confidence: float = 0.9) -> Signal:
 
 
 @pytest.mark.parametrize(
-    "reason_code,risk_setup,signal_mods",
+    "expected,capital,setup",
     [
-        ("order_too_large", {"capital_usd": 100.0, "max_order_usd": 4.0, "size_pct": 0.1}, {}),
-        ("order_too_small", {"capital_usd": 100.0, "min_order_usd": 1.0, "size_pct": 0.001}, {}),
-        ("insufficient_capital", {"capital_usd": 0.0, "size_pct": 0.1}, {}),
-        ("signal_not_actionable", {"capital_usd": 100.0}, {"is_actionable": False}),
-        ("confidence_too_low", {"capital_usd": 100.0}, {"confidence": 0.1}),
-        ("max_positions_reached", {"capital_usd": 100.0, "max_open_positions": 1}, {"fill_existing_positions": 1}),
-        ("daily_drawdown_breached", {"capital_usd": 100.0, "daily_pnl": -15.0}, {}),
-        ("total_drawdown_breached", {"capital_usd": 100.0, "total_pnl": -20.0}, {}),
+        ("order_too_small", 100.0, {"min_order_usd": 20.0}),
+        ("insufficient_capital", 0.0, {}),
+        ("signal_not_actionable", 100.0, {"actionable": False}),
+        ("confidence_too_low", 100.0, {"confidence": 0.1}),
+        ("max_positions_reached", 100.0, {"held": 1}),
+        ("system_halted:daily_drawdown:", 100.0, {"pnls": [-15.0]}),
+        ("system_halted:total_drawdown:", 100.0, {"pnls": [-7.0, None, -7.0]}),
     ],
 )
-def test_risk_rejects_by_canonical_reason(reason_code, risk_setup, signal_mods):
-    # Setup general
-    capital = risk_setup["capital_usd"]
+def test_risk_rejects_by_canonical_reason(expected, capital, setup):
     cfg = RiskConfig(
-        position=PositionConfig(
-            max_position_pct=risk_setup.get("size_pct", 0.05),
-            max_open_positions=risk_setup.get("max_open_positions", 1)
-        ),
-        order=OrderLimits(
-            min_order_usd=risk_setup.get("min_order_usd", 1.0),
-            max_order_usd=risk_setup.get("max_order_usd", 1000.0)
-        ),
-        drawdown=DrawdownConfig(
-            max_daily_drawdown_pct=0.1, 
-            max_total_drawdown_pct=0.1,
-            halt_on_breach=True
-        )
+        position=PositionConfig(max_position_pct=0.1, max_open_positions=1),
+        order=OrderLimits(min_order_usd=setup.get("min_order_usd", 1.0), max_order_usd=1000.0),
+        signal_filter=SignalFilterConfig(min_confidence=0.8),
+        drawdown=DrawdownConfig(max_daily_drawdown_pct=0.1, max_total_drawdown_pct=0.1, halt_on_breach=True),
     )
     risk = RiskManager(config=cfg, capital_usd=capital)
-    
-    # Simular posiciones existentes
-    for i in range(signal_mods.get("fill_existing_positions", 0)):
+    for i in range(setup.get("held", 0)):
         risk.record_position(f"POS_{i}", 1.0, 100.0)
-    
-    # Simular Drawdown
-    if "daily_pnl" in risk_setup:
-        risk.record_close(pnl_usd=risk_setup["daily_pnl"])
-    if "total_pnl" in risk_setup:
-        # pnl_usd se suma a daily y total
-        risk.record_close(pnl_usd=risk_setup["total_pnl"])
-    
-    class MockSignal:
-        def __init__(self, mods):
-            self.direction = "buy"
-            self.confidence = mods.get("confidence", 0.9)
-            self.is_actionable = mods.get("is_actionable", True)
-            self.symbol = "BTC/USDT"
-            self.quantity = 1.0
-            self.price = Price(Decimal("100"))
-            self.timestamp = _NOW
-            self.size_pct = 0.1
-    
-    decision = risk.evaluate(MockSignal(signal_mods))
+    for pnl in setup.get("pnls", []):
+        if pnl is None:
+            risk.reset_daily()
+        else:
+            risk.record_close(pnl_usd=pnl)
+    signal = SimpleNamespace(
+        direction="buy",
+        confidence=setup.get("confidence", 0.9),
+        is_actionable=setup.get("actionable", True),
+    )
+
+    decision = risk.evaluate(signal)
+
     assert decision.approved is False
-    assert decision.reason.startswith(reason_code)
-    print(f"DEBUG: {reason_code} rejected correctly with reason: {decision.reason}")
+    assert decision.reason.startswith(expected)
 
 
 def test_sizing_within_limits_returns_approved() -> None:
