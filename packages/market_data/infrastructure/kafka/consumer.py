@@ -37,6 +37,7 @@ from ocm.config.env_vars import (
     KAFKA_BOOTSTRAP_SERVERS,
     KAFKA_CONSUMER_HEARTBEAT_MS,
     KAFKA_CONSUMER_SESSION_TIMEOUT_MS,
+    KAFKA_REQUEST_TIMEOUT_MS,
 )
 
 # SSOT de topics y consumer groups — shared.kafka.topics, nunca strings literales.
@@ -78,6 +79,11 @@ def _heartbeat() -> int:
     return int(os.environ.get(KAFKA_CONSUMER_HEARTBEAT_MS, "10000"))
 
 
+def _request_timeout() -> int:
+    """Timeout de request Kafka (ms) desde SSOT env var. Default 30000."""
+    return int(os.environ.get(KAFKA_REQUEST_TIMEOUT_MS, "30000"))
+
+
 class KafkaConsumerAdapter:
     """
     Adaptador concreto de KafkaConsumerPort usando aiokafka.
@@ -103,6 +109,7 @@ class KafkaConsumerAdapter:
         max_poll_records: int = 500,
         session_timeout_ms: int = 30_000,
         heartbeat_interval_ms: int = 10_000,
+        request_timeout_ms: int | None = None,
     ) -> None:
         self._topics = topics
         self._group_id = group_id
@@ -112,6 +119,7 @@ class KafkaConsumerAdapter:
         self._max_poll_records = max_poll_records
         self._session_timeout_ms = session_timeout_ms
         self._heartbeat_interval_ms = heartbeat_interval_ms
+        self._request_timeout_ms = request_timeout_ms if request_timeout_ms is not None else _request_timeout()
         self._consumer = None
         self._started = False
         self._log = logger.bind(
@@ -248,6 +256,7 @@ class KafkaConsumerAdapter:
             max_poll_records=self._max_poll_records,
             session_timeout_ms=self._session_timeout_ms,
             heartbeat_interval_ms=self._heartbeat_interval_ms,
+            request_timeout_ms=self._request_timeout_ms,
         )
         if self._consumer is None:
             raise RuntimeError("consumer_not_initialized")

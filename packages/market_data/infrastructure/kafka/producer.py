@@ -29,7 +29,13 @@ from ocm.config.env_vars import (
     KAFKA_COMPRESSION_TYPE,
     KAFKA_LINGER_MS,
     KAFKA_MAX_BATCH_SIZE,
+    KAFKA_REQUEST_TIMEOUT_MS,
 )
+
+
+def _request_timeout() -> int:
+    """Timeout de request Kafka (ms) desde SSOT env var. Default 30000."""
+    return int(os.environ.get(KAFKA_REQUEST_TIMEOUT_MS, "30000"))
 
 
 class KafkaProducerAdapter:
@@ -51,6 +57,7 @@ class KafkaProducerAdapter:
         acks: object = "all",
         max_batch_size: int = 16_384,
         linger_ms: int = 5,
+        request_timeout_ms: int | None = None,
     ) -> None:
         self._bootstrap_servers = bootstrap_servers
         self._client_id = client_id
@@ -58,6 +65,7 @@ class KafkaProducerAdapter:
         self._acks = acks
         self._max_batch_size = max_batch_size
         self._linger_ms = linger_ms
+        self._request_timeout_ms = request_timeout_ms if request_timeout_ms is not None else _request_timeout()
         self._producer = None
         self._started = False
         self._close_flush_timeout = 10.0
@@ -86,6 +94,7 @@ class KafkaProducerAdapter:
             acks=os.environ.get(KAFKA_ACKS, "all"),
             linger_ms=int(os.environ.get(KAFKA_LINGER_MS, "5")),
             max_batch_size=int(os.environ.get(KAFKA_MAX_BATCH_SIZE, "16384")),
+            request_timeout_ms=int(os.environ.get(KAFKA_REQUEST_TIMEOUT_MS, "30000")),
         )
 
     # ------------------------------------------------------------------
@@ -109,7 +118,7 @@ class KafkaProducerAdapter:
             acks=self._acks,
             max_batch_size=self._max_batch_size,
             linger_ms=self._linger_ms,
-            request_timeout_ms=30_000,
+            request_timeout_ms=self._request_timeout_ms,
             retry_backoff_ms=500,
             enable_idempotence=True,
         )
