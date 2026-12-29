@@ -126,6 +126,7 @@ def _map_risk_config(app_risk: "AppRiskConfig") -> RiskConfig:
     valor aquí.
     """
     return RiskConfig(
+        allowed_symbols=app_risk.allowed_symbols,
         position=PositionConfig(
             max_position_pct=app_risk.position.max_position_pct,
             max_open_positions=app_risk.position.max_open_positions,
@@ -464,7 +465,7 @@ class TradingCompositionRoot:
                 "Los defaults de RiskConfig no son apropiados para capital real."
             )
 
-        tracker = TradeTracker(exchange=self._trading.exchange, portfolio=self._portfolio)
+        tracker = TradeTracker(exchange=self._trading.exchange, portfolio=self._portfolio, mode="live")
 
         risk_config = self._resolve_risk_config(min_confidence)
         strategy = StrategyRegistry.get(self._trading.strategy_name)(**self._trading.strategy_cfg)
@@ -559,7 +560,7 @@ class TradingCompositionRoot:
                 "assemble_paper: data_source es obligatorio. Sintético en dry-run, build_gold_data_source() si no."
             )
 
-        tracker = TradeTracker(exchange=self._trading.exchange, portfolio=self._portfolio)
+        tracker = TradeTracker(exchange=self._trading.exchange, portfolio=self._portfolio, mode="paper")
 
         risk_config = self._resolve_risk_config(min_confidence)
         strategy = StrategyRegistry.get(self._trading.strategy_name)(**self._trading.strategy_cfg)

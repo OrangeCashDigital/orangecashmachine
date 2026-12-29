@@ -72,6 +72,7 @@ class RiskConfig(BaseModel):
           drawdown:  {...}
           order:     {...}
           signal_filter: {...}
+          allowed_symbols: [...]
 
     Shortcuts de construccion directa (tests y CLI):
         RiskConfig(min_confidence=0.7)
@@ -83,6 +84,7 @@ class RiskConfig(BaseModel):
     drawdown: DrawdownConfig = Field(default_factory=lambda: DrawdownConfig())
     order: OrderLimits = Field(default_factory=lambda: OrderLimits())
     signal_filter: SignalFilterConfig = Field(default_factory=lambda: SignalFilterConfig())
+    allowed_symbols: list[str] | None = Field(default=None)
 
     model_config = {"populate_by_name": True}
 

@@ -399,6 +399,10 @@ class RiskManager:
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
 
+        # 6.5 — símbolo permitido
+        if not is_reduction and cfg.allowed_symbols is not None and signal.symbol not in cfg.allowed_symbols:
+            return RiskDecision(False, f"symbol_not_allowed:{signal.symbol}")
+
         # 7 — sizing en USD (solo aperturas). Una reducción se exime del
         # min/max de orden de ENTRADA: su notional lo define la posición, no
         # capital×size_pct (INV-F2-05 / TEST 6). El size_pct retornado es el

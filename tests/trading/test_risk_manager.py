@@ -37,13 +37,14 @@ def _signal(direction: str = "buy", confidence: float = 0.9) -> Signal:
 @pytest.mark.parametrize(
     "expected,capital,setup",
     [
-        ("order_too_small", 100.0, {"min_order_usd": 20.0}),
+        ("order_too_small", 100.0, {"min_order_usd": 20.0, "allowed_symbols": ["BTC/USDT"]}),
         ("insufficient_capital", 0.0, {}),
         ("signal_not_actionable", 100.0, {"actionable": False}),
         ("confidence_too_low", 100.0, {"confidence": 0.1}),
         ("max_positions_reached", 100.0, {"held": 1}),
         ("system_halted:daily_drawdown:", 100.0, {"pnls": [-15.0]}),
         ("system_halted:total_drawdown:", 100.0, {"pnls": [-7.0, None, -7.0]}),
+        ("symbol_not_allowed", 100.0, {"symbol": "BTC/USDT", "allowed_symbols": ["ETH/USDT"]}),
     ],
 )
 def test_risk_rejects_by_canonical_reason(expected, capital, setup):
@@ -52,6 +53,7 @@ def test_risk_rejects_by_canonical_reason(expected, capital, setup):
         order=OrderLimits(min_order_usd=setup.get("min_order_usd", 1.0), max_order_usd=1000.0),
         signal_filter=SignalFilterConfig(min_confidence=0.8),
         drawdown=DrawdownConfig(max_daily_drawdown_pct=0.1, max_total_drawdown_pct=0.1, halt_on_breach=True),
+        allowed_symbols=setup.get("allowed_symbols", []),
     )
     risk = RiskManager(config=cfg, capital_usd=capital)
     for i in range(setup.get("held", 0)):
@@ -65,6 +67,7 @@ def test_risk_rejects_by_canonical_reason(expected, capital, setup):
         direction="buy",
         confidence=setup.get("confidence", 0.9),
         is_actionable=setup.get("actionable", True),
+        symbol=setup.get("symbol", "BTC/USDT"),
     )
 
     decision = risk.evaluate(signal)
@@ -197,3 +200,9 @@ def test_validate_internal_error_returns_rejection() -> None:
 
     assert decision.approved is False
     assert "internal_error:boom" in decision.reason
+
+
+def test_disallowed_symbol_can_still_be_closed():
+    risk = RiskManager(config=RiskConfig(allowed_symbols=["ETH/USDT"]), capital_usd=100.0)
+    signal = SimpleNamespace(direction="sell", confidence=0.99, is_actionable=True, symbol="BTC/USDT")
+    assert risk.evaluate(signal).approved is True

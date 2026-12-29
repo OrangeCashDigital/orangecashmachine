@@ -287,3 +287,11 @@ class TestPerformanceEngine:
         assert s.total_return_pct is not None
         assert s.max_drawdown >= 0.0
         assert "Performance(" in str(s)
+
+
+def test_two_legacy_sells_on_same_position_are_both_recorded():
+    tracker, portfolio = _tracker_with_portfolio()
+    _seed_open_position(portfolio, _make_filled_order(OrderSide.BUY, oid="b1", price=50_000.0))
+    for oid in ("s1", "s2"):
+        tracker.on_fill(_make_filled_order(OrderSide.SELL, oid=oid, price=55_000.0))
+    assert tracker.trade_count == 2

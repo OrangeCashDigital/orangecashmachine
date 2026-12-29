@@ -187,13 +187,24 @@ def test_arch004_fail_capital_only(make_repo) -> None:
 def test_arch004_pass_with_balance(make_repo) -> None:
     ctx = make_repo(
         {
-            "packages/trading/application/oms.py": (
-                "class OMS:\n    def fetch_balance(self):\n        return {'USDT': 100.0}\n"
+            "packages/trading/risk/manager.py": (
+                "class RiskManager:\n    def size(self, port):\n        return port.get_balance('USDT')\n"
             ),
         }
     )
-    result = Arch004Rule().run(ctx)
-    assert result.status == Status.PASS
+    assert Arch004Rule().run(ctx).status == Status.PASS
+
+
+def test_arch004_adapter_alone_is_not_consumption(make_repo) -> None:
+    ctx = make_repo(
+        {
+            "packages/trading/adapters/balance.py": (
+                "class Adapter:\n    def get_balance(self):\n        return {'USDT': 100.0}\n"
+            ),
+            "packages/trading/risk/manager.py": "class RiskManager:\n    capital_usd = 100.0\n",
+        }
+    )
+    assert Arch004Rule().run(ctx).status == Status.FAIL
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -481,3 +492,14 @@ def test_arch010_pass_single_store(make_repo) -> None:
     )
     result = Arch010Rule().run(ctx)
     assert result.status == Status.PASS
+
+
+def test_arch004_definition_alone_is_not_consumption(make_repo) -> None:
+    ctx = make_repo(
+        {
+            "packages/trading/risk/manager.py": (
+                "class RiskManager:\n    capital_usd = 100.0\n\n    def get_balance(self):\n        return 0\n"
+            ),
+        }
+    )
+    assert Arch004Rule().run(ctx).status == Status.FAIL
