@@ -200,3 +200,9 @@ def test_validate_internal_error_returns_rejection() -> None:
 
     assert decision.approved is False
     assert "internal_error:boom" in decision.reason
+
+
+def test_disallowed_symbol_can_still_be_closed():
+    risk = RiskManager(config=RiskConfig(allowed_symbols=["ETH/USDT"]), capital_usd=100.0)
+    signal = SimpleNamespace(direction="sell", confidence=0.99, is_actionable=True, symbol="BTC/USDT")
+    assert risk.evaluate(signal).approved is True

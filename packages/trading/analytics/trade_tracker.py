@@ -324,7 +324,7 @@ class TradeTracker:
             closed_qty=closed_qty,
         )
         # En ruta legacy no hay settlement/event_id de red; se deduplica por trade_id.
-        dedupe_key = trade.trade_id
+        dedupe_key = order.order_id
         try:
             with sqlite3.connect(self._db_path, timeout=_SQLITE_TIMEOUT_S) as conn:
                 conn.execute("PRAGMA busy_timeout = 5000")

@@ -403,7 +403,7 @@ class RiskManager:
                     return RiskDecision(False, reason)
 
         # 6.5 — símbolo permitido
-        if cfg.allowed_symbols is not None and signal.symbol not in cfg.allowed_symbols:
+        if not is_reduction and cfg.allowed_symbols is not None and signal.symbol not in cfg.allowed_symbols:
             return RiskDecision(False, f"symbol_not_allowed:{signal.symbol}")
 
         # 7 — sizing en USD (solo aperturas). Una reducción se exime del
