@@ -393,17 +393,11 @@ class RiskManager:
         # 5 & 6 — drawdown: verificar Y haltear atómicamente bajo lock
         if cfg.drawdown.halt_on_breach:
             with self._lock:
-                if (
-                    capital > 0
-                    and self._daily_pnl_usd / capital <= -cfg.drawdown.max_daily_drawdown_pct
-                ):
+                if capital > 0 and self._daily_pnl_usd / capital <= -cfg.drawdown.max_daily_drawdown_pct:
                     reason = f"daily_drawdown_breached:{self._daily_pnl_usd / capital:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
-                if (
-                    capital > 0
-                    and self._total_pnl_usd / capital <= -cfg.drawdown.max_total_drawdown_pct
-                ):
+                if capital > 0 and self._total_pnl_usd / capital <= -cfg.drawdown.max_total_drawdown_pct:
                     reason = f"total_drawdown_breached:{self._total_pnl_usd / capital:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
