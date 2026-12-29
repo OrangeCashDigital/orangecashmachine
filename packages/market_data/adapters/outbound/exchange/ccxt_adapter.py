@@ -38,6 +38,7 @@ import ccxt.async_support as ccxt
 from loguru import logger
 
 from market_data.adapters.outbound.exchange.base import ExchangeAdapter
+from market_data.adapters.outbound.exchange.bybit_balance import parse_unified_balance
 from market_data.adapters.outbound.exchange.errors import (
     ExchangeAdapterError,
     ExchangeCircuitOpenError,
@@ -55,6 +56,7 @@ from market_data.adapters.outbound.exchange.resilience import (
 from market_data.adapters.outbound.exchange.throttle import (
     get_or_create_throttle,
 )
+from shared.contracts.boundaries import BalanceSnapshot
 
 from .ccxt_credentials import build_ccxt_credentials
 
@@ -486,6 +488,31 @@ class CCXTAdapter(ExchangeAdapter):
             raise ExchangeAdapterError(f"create_order timeout ({symbol}) after {_CREATE_ORDER_TIMEOUT}s") from exc
         except ccxt.AuthenticationError as exc:
             raise ExchangeAdapterError(f"Authentication failed for {self._exchange_id} on create_order: {exc}") from exc
+
+    async def fetch_balance(self) -> BalanceSnapshot:
+        """Saldo real de la cuenta UNIFIED de Bybit (ADR-0030). Fail-closed."""
+        if self._exchange_id != "bybit":
+            raise ExchangeAdapterError(f"fetch_balance no soportado en {self._exchange_id}")
+        client = await self._get_client()
+        async with self._limiter.slot():
+
+            async def _call() -> Dict[str, Any]:
+                return cast(
+                    Dict[str, Any],
+                    await asyncio.wait_for(
+                        client.fetch_balance({"accountType": "UNIFIED"}),
+                        timeout=_FETCH_ORDER_TIMEOUT,
+                    ),
+                )
+
+            try:
+                read_at_ms = int(time.time() * 1000)
+                return parse_unified_balance(await self._resilience.retry_call(_call), read_at_ms)
+            except ExchangeCircuitOpenError:
+                self._handle_circuit_open("fetch_balance")
+                raise
+            except (RetryExhaustedError, asyncio.TimeoutError, ccxt.BaseError, ValueError) as exc:
+                raise ExchangeAdapterError(f"fetch_balance falló: {exc}") from exc
 
     async def fetch_order(
         self,
