@@ -99,3 +99,35 @@ async def test_two_partial_closes_are_both_recorded():
         event = {**_filled(), "event_id": f"fill-{n}", "order_id": f"sell-{n}", "closed_qty": 0.2}
         assert await consumer._on_event(event) is True
     assert tracker.trade_count == 2
+
+
+@pytest.mark.asyncio
+async def test_replay_after_full_close_is_acknowledged():
+    from tests.trading.test_trade_tracker_consumer import _consumer, _filled
+
+    consumer, tracker, dedupe = _consumer()
+    assert await consumer._on_event(_filled()) is True
+    dedupe.values.clear()
+    tracker._portfolio.positions.clear()
+    assert await consumer._on_event(_filled()) is True
+    assert tracker.trade_count == 1
+
+
+def test_live_and_paper_use_separate_databases(tmp_path, monkeypatch):
+    from trading.analytics.trade_tracker import TradeTracker
+
+    monkeypatch.delenv("TRADE_TRACKER_DB", raising=False)
+    monkeypatch.chdir(tmp_path)
+    TradeTracker(mode="live")
+    TradeTracker(mode="paper")
+    assert (tmp_path / "data/trade_tracker_live.db").exists()
+    assert (tmp_path / "data/trade_tracker_paper.db").exists()
+
+
+@pytest.mark.parametrize("symbols", [None, [], ["BTC/USDT"]])
+def test_allowed_symbols_reaches_domain_config(symbols):
+    from ocm.config.schema import RiskConfig as AppRiskConfig
+    from trading.bootstrap.composition_root import _map_risk_config
+
+    app = AppRiskConfig.model_validate({"allowed_symbols": symbols})
+    assert _map_risk_config(app).allowed_symbols == symbols

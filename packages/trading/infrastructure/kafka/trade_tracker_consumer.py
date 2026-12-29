@@ -176,6 +176,12 @@ class TradeTrackerConsumer:
 
     def _book_close(self, payload: OrderFilledPayload) -> bool:
         """Reconstruye el Settlement del wire y registra el cierre. True si se registró."""
+        try:
+            if self._tracker.has_settlement(payload.event_id) is True:
+                return True  # replay de un cierre ya contabilizado
+        except Exception as exc:
+            self._log.error("no se pudo consultar SQLite | event_id={} error={}", payload.event_id, exc)
+            return False
         position = self._tracker.open_positions.get(payload.symbol)
         if position is None:
             self._log.warning("SELL sin posición abierta | symbol={} order={}", payload.symbol, payload.order_id)

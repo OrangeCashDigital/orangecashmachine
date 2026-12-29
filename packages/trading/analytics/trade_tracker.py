@@ -96,11 +96,14 @@ class TradeTracker:
         exchange: str = "bybit",
         portfolio: Any = None,
         db_path: Optional[str] = None,
+        mode: str = "",
     ) -> None:
         self._exchange = exchange
         self._portfolio = portfolio
         self._lock = threading.Lock()
-        self._db_path = db_path or os.getenv("TRADE_TRACKER_DB") or _DEFAULT_DB_PATH
+        self._db_path = db_path or os.getenv("TRADE_TRACKER_DB") or (
+            f"./data/trade_tracker_{mode}.db" if mode else _DEFAULT_DB_PATH
+        )
         parent = os.path.dirname(os.path.abspath(self._db_path))
         os.makedirs(parent, exist_ok=True)
 
@@ -181,6 +184,11 @@ class TradeTracker:
             }
         except Exception:
             return {"closed_trades": 0, "open_positions": 0, "open_symbols": []}
+
+    def has_settlement(self, event_id: str) -> bool:
+        with sqlite3.connect(self._db_path, timeout=_SQLITE_TIMEOUT_S) as conn:
+            query = "SELECT 1 FROM settlements_seen WHERE event_id = ?"
+            return conn.execute(query, (event_id,)).fetchone() is not None
 
     def record_settlement(
         self,
