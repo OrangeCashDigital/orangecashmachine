@@ -492,3 +492,14 @@ def test_arch010_pass_single_store(make_repo) -> None:
     )
     result = Arch010Rule().run(ctx)
     assert result.status == Status.PASS
+
+
+def test_arch004_definition_alone_is_not_consumption(make_repo) -> None:
+    ctx = make_repo(
+        {
+            "packages/trading/risk/manager.py": (
+                "class RiskManager:\n    capital_usd = 100.0\n\n    def get_balance(self):\n        return 0\n"
+            ),
+        }
+    )
+    assert Arch004Rule().run(ctx).status == Status.FAIL

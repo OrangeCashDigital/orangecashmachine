@@ -7,6 +7,7 @@ exchange balance; no marca error solo porque existe capital_usd.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from architecture_linter.engine import RepoContext
@@ -24,11 +25,17 @@ class Arch004Rule(Rule):
 
     def analyze(self, ctx: RepoContext) -> list[Finding]:
         # Solo cuenta el CONSUMO desde risk: definir el port o el adapter no basta.
-        consumed = [
-            (path, line)
-            for path, line in ctx.references("get_balance")
-            if "trading/risk/" in str(path).replace("\\", "/")
-        ]
+        consumed = sorted(
+            {
+                (path, node.lineno)
+                for path, _ in ctx.references("get_balance")
+                if "trading/risk/" in str(path).replace("\\", "/")
+                for node in ast.walk(ast.parse(ctx.text(path) or ""))
+                if isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get_balance"
+            }
+        )
         if consumed:
             return [
                 self.finding(
