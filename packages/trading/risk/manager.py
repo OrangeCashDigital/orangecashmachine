@@ -60,7 +60,6 @@ from typing import Any, Optional
 from loguru import logger
 
 from shared.contracts.boundaries import (
-    BalancePort,
     SignalProtocol,
 )  # DIP — risk depende de abstraccion
 from trading.domain.risk.models import RiskConfig
@@ -114,11 +113,9 @@ class RiskManager:
         self,
         config: Optional[RiskConfig] = None,
         capital_usd: float = 10_000.0,
-        balance_port: Optional[BalancePort] = None,
     ) -> None:
         self._config = config or RiskConfig()
         self._capital_usd = capital_usd
-        self._balance_port = balance_port
         self._lock = threading.Lock()
 
         # Estado mutable — SIEMPRE mutado bajo _lock
