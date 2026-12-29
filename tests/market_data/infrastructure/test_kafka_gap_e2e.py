@@ -12,7 +12,7 @@ from market_data.domain.events.gap_events import OrderBookGapDetectedEvent
 pytestmark = pytest.mark.integration
 
 # Broker real dedicado
-BOOTSTRAP_SERVERS = "localhost:9093"
+BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9093")
 EXPECTED_CLUSTER_ID = os.getenv("OCM_TEST_KAFKA_CLUSTER_ID", "BzDDULoJTiyazxHGjtSIhg")
 TOPIC_NAME = "market.gaps.test"
 
@@ -77,15 +77,14 @@ async def test_publisher_e2e_real_kafka():
         found = False
         payload = None
         msg = None
-        for _ in range(10):  # Timeout seguro
-            try:
-                msg = await asyncio.wait_for(consumer.getone(), timeout=2.0)
-                payload = msg.value
-                if payload["event_id"] == event_id:
-                    found = True
-                    break
-            except asyncio.TimeoutError:
-                break
+        try:
+            async with asyncio.timeout(20):
+                while not found:
+                    msg = await consumer.getone()
+                    payload = msg.value
+                    found = payload["event_id"] == event_id
+        except TimeoutError:
+            pass
 
         assert found, f"Event {event_id} not found in topic {TOPIC_NAME}"
         assert payload["event_type"] == "orderbook.gap.detected"
