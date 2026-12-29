@@ -56,7 +56,7 @@ from trading.analytics.trade_tracker import TradeTracker
 from trading.domain.models.settlement import FeeStatus, Settlement
 from trading.ports.outbound.dedupe_store import DedupeStorePort
 
-_DEDUPE_KEY_PREFIX = "order:dedupe:"
+_DEDUPE_KEY_PREFIX = "order:seen:"
 _DEDUPE_TTL_SECONDS = 30 * 24 * 60 * 60  # 30 días == retention de orders.filled
 
 
@@ -214,16 +214,21 @@ class TradeTrackerConsumer:
             fee_currency=payload.fee_currency or None,
             fee_status=_fee_status(payload.fee_status),
         )
-        trade = self._tracker.record_settlement(
-            settlement,
-            exchange=payload.exchange or position.exchange,
-            timeframe=payload.timeframe,
-            size_pct=position.size_pct,
-            entry_at=position.entry_at,
-            exit_at=_parse_ts(payload.filled_at),
-            trade_id=position.order_id,
-        )
-        return trade is not None
+        try:
+            self._tracker.record_settlement(
+                settlement,
+                exchange=payload.exchange or position.exchange,
+                timeframe=payload.timeframe,
+                size_pct=position.size_pct,
+                entry_at=position.entry_at,
+                exit_at=_parse_ts(payload.filled_at),
+                trade_id=position.order_id,
+                event_id=payload.event_id,
+            )
+        except Exception as exc:
+            self._log.error("cierre no registrado | event_id={} error={}", payload.event_id, exc)
+            return False
+        return True  # registrado, o duplicado ya contabilizado
 
     def _mark_processed(self, key: str) -> bool:
         try:

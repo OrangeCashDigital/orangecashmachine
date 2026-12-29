@@ -71,63 +71,31 @@ async def test_double_delivery_does_not_duplicate_financial_effect():
 
 @pytest.mark.asyncio
 async def test_crash_between_write_and_dedupe_simulated():
-    """
-    Escenario: El consumidor procesa el efecto financiero pero falla antes de marcar dedupe.
-    Amenaza: Crash del proceso o fallo de Redis post-acción.
-    Expectativa: El sistema detecta la doble entrega y el SINK (TradeTracker/Portfolio)
-                debe ser resiliente (at-least-once con idempotencia).
-    """
-    dedupe_store = MagicMock()
-    dedupe_store.get_raw.return_value = None  # No visto
-    # Simular fallo en set_raw (fallo de Redis al confirmar)
-    dedupe_store.set_raw.side_effect = Exception("Redis crash")
+    """Fallo de Redis tras registrar el cierre: la reentrega no lo duplica."""
+    from tests.trading.test_trade_tracker_consumer import _consumer, _filled
 
-    tracker = MagicMock()
-    # Simular posición abierta
-    mock_position = MagicMock()
-    mock_position.symbol = "BTC/USDT"
-    mock_position.order_id = "ord-open-1"
-    mock_position.quantity = 1.0  # Valor real para evitar TypeError
-    mock_position.avg_entry = 40000.0
-    mock_position.entry_at = None
+    consumer, tracker, dedupe = _consumer()
+    original_set_raw = dedupe.set_raw
 
-    tracker.open_positions = {"BTC/USDT": mock_position}
-    tracker.record_settlement.return_value = MagicMock()
+    def _redis_down(*args, **kwargs):
+        raise RuntimeError("Redis crash")
 
-    tt_consumer = TradeTrackerConsumer(tracker, MagicMock(), dedupe_store)
+    dedupe.set_raw = _redis_down
+    assert await consumer._on_event(_filled()) is False
+    assert tracker.trade_count == 1
 
-    payload = OrderFilledPayload(
-        event_id="crash-event",
-        order_id="ord-sell-2",
-        side="sell",
-        symbol="BTC/USDT",
-        closed_qty=1.0,  # Valor real
-        fill_price=50000.0,  # Valor real
-        exchange="bybit",
-    )
+    dedupe.set_raw = original_set_raw
+    assert await consumer._on_event(_filled()) is True
+    assert tracker.trade_count == 1
+    assert dedupe.values == {"order:seen:fill-1": "processed"}
 
-    # 1. Intento que falla en la confirmación
-    result = await tt_consumer._on_event(payload.to_dict())
 
-    # El consumidor reporta False para que Kafka reintente el lote
-    assert result is False
-    # Pero el efecto financiero YA se aplicó una vez
-    assert tracker.record_settlement.call_count == 1
+@pytest.mark.asyncio
+async def test_two_partial_closes_are_both_recorded():
+    from tests.trading.test_trade_tracker_consumer import _consumer, _filled
 
-    # 2. Re-entrega de Kafka (Redis ya está arriba)
-    dedupe_store.set_raw.side_effect = None
-    
-    # Ahora usamos un TradeTracker real para verificar la idempotencia cruzada
-    from trading.analytics.trade_tracker import TradeTracker
-    real_tracker = TradeTracker(portfolio=tracker.portfolio)
-    # mock_position necesita ser compatible o real. Usamos el mock que ya tenemos.
-    real_tracker.open_positions = tracker.open_positions
-    
-    tt_consumer._tracker = real_tracker
-    
-    result2 = await tt_consumer._on_event(payload.to_dict())
-    
-    # 1. El consumidor debe reportar éxito (para marcar Redis y mover offset)
-    assert result2 is True
-    # 2. El efecto financiero en el tracker debe ser ÚNICO (idempotencia)
-    assert real_tracker.trade_count == 1
+    consumer, tracker, _ = _consumer()
+    for n in (1, 2):
+        event = {**_filled(), "event_id": f"fill-{n}", "order_id": f"sell-{n}", "closed_qty": 0.2}
+        assert await consumer._on_event(event) is True
+    assert tracker.trade_count == 2

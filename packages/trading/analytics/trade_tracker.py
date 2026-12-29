@@ -252,12 +252,12 @@ class TradeTracker:
                 inserted = cursor.rowcount == 1
         except sqlite3.Error as exc:
             self._log.error("SQLite persistence error | event_id={} error={}", dedupe_key, exc)
-            return None
+            raise
 
         # Context manager ya confirmó (commit) o abortó (rollback) al salir.
         if not inserted:
             self._log.info("Trade duplicado ignorado (break livelock) | event_id={}", dedupe_key)
-            return trade
+            return None
 
         self._append_trade(trade)
         return trade
