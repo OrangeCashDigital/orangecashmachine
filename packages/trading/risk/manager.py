@@ -60,6 +60,7 @@ from typing import Any, Optional
 from loguru import logger
 
 from shared.contracts.boundaries import (
+    BalancePort,
     SignalProtocol,
 )  # DIP — risk depende de abstraccion
 from trading.domain.risk.models import RiskConfig
@@ -113,9 +114,11 @@ class RiskManager:
         self,
         config: Optional[RiskConfig] = None,
         capital_usd: float = 10_000.0,
+        balance_port: BalancePort | None = None,
     ) -> None:
         self._config = config or RiskConfig()
         self._capital_usd = capital_usd
+        self._balance_port = balance_port
         self._lock = threading.Lock()
 
         # Estado mutable — SIEMPRE mutado bajo _lock
@@ -358,8 +361,14 @@ class RiskManager:
         if halted:
             return RiskDecision(False, f"system_halted:{halt_r}")
 
+        # Una sola lectura por evaluación; fail-closed (ADR-0030)
+        try:
+            capital = self._current_capital()
+        except Exception as exc:
+            return RiskDecision(False, f"balance_unavailable:{exc}")
+
         # 1.5 — capital insuficiente
-        if self._capital_usd <= 0:
+        if capital <= 0:
             return RiskDecision(False, "insufficient_capital")
 
         # 2 — señal accionable
@@ -385,17 +394,17 @@ class RiskManager:
         if cfg.drawdown.halt_on_breach:
             with self._lock:
                 if (
-                    self._capital_usd > 0
-                    and self._daily_pnl_usd / self._capital_usd <= -cfg.drawdown.max_daily_drawdown_pct
+                    capital > 0
+                    and self._daily_pnl_usd / capital <= -cfg.drawdown.max_daily_drawdown_pct
                 ):
-                    reason = f"daily_drawdown_breached:{self._daily_pnl_usd / self._capital_usd:.2%}"
+                    reason = f"daily_drawdown_breached:{self._daily_pnl_usd / capital:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
                 if (
-                    self._capital_usd > 0
-                    and self._total_pnl_usd / self._capital_usd <= -cfg.drawdown.max_total_drawdown_pct
+                    capital > 0
+                    and self._total_pnl_usd / capital <= -cfg.drawdown.max_total_drawdown_pct
                 ):
-                    reason = f"total_drawdown_breached:{self._total_pnl_usd / self._capital_usd:.2%}"
+                    reason = f"total_drawdown_breached:{self._total_pnl_usd / capital:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
 
@@ -409,16 +418,22 @@ class RiskManager:
         # de asignación de apertura; para SELL el executor usa order.quantity.
         size_pct = cfg.position.max_position_pct
         if not is_reduction:
-            order_usd = self._capital_usd * size_pct
+            order_usd = capital * size_pct
             if order_usd < cfg.order.min_order_usd:
                 return RiskDecision(
                     False,
                     f"order_too_small:{order_usd:.2f}<{cfg.order.min_order_usd}",
                 )
             if order_usd > cfg.order.max_order_usd:
-                size_pct = cfg.order.max_order_usd / self._capital_usd
+                size_pct = cfg.order.max_order_usd / capital
 
         return RiskDecision(approved=True, reason="ok", size_pct=size_pct)
+
+    def _current_capital(self) -> float:
+        """Saldo del exchange si hay BalancePort; si no, capital_usd."""
+        if self._balance_port is None:
+            return self._capital_usd
+        return float(self._balance_port.get_balance("USD").total)
 
     def _halt_locked(self, reason: str) -> None:
         """
@@ -446,7 +461,12 @@ class RiskManager:
         cfg = self._config
         if not cfg.drawdown.halt_on_breach:
             return
-        if self._capital_usd > 0 and self._daily_pnl_usd / self._capital_usd <= -cfg.drawdown.max_daily_drawdown_pct:
-            self._halt_locked(f"daily_drawdown:{self._daily_pnl_usd / self._capital_usd:.2%}")
-        if self._capital_usd > 0 and self._total_pnl_usd / self._capital_usd <= -cfg.drawdown.max_total_drawdown_pct:
-            self._halt_locked(f"total_drawdown:{self._total_pnl_usd / self._capital_usd:.2%}")
+        try:
+            capital = self._current_capital()
+        except Exception:
+            self._halt_locked("balance_unavailable")
+            return
+        if capital > 0 and self._daily_pnl_usd / capital <= -cfg.drawdown.max_daily_drawdown_pct:
+            self._halt_locked(f"daily_drawdown:{self._daily_pnl_usd / capital:.2%}")
+        if capital > 0 and self._total_pnl_usd / capital <= -cfg.drawdown.max_total_drawdown_pct:
+            self._halt_locked(f"total_drawdown:{self._total_pnl_usd / capital:.2%}")
