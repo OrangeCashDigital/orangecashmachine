@@ -178,7 +178,7 @@ infrastructure are hybrid during migration. Key facts:
 ## Knowledge Base
 
 1. Empieza siempre por `docs/knowledge/manifest.yaml`.
-2. No recorras ciegamente todos los PDFs de `docs/knowledge/`.
+2. El corpus PDF es local y externo al repo (`/home/orangemusic/kb-local-only/`, KNOWLEDGE_BASE_CONTRACT §1): no lo recorras ciegamente ni copies, muevas, renombres o modifiques sus archivos.
 3. Respeta `status` — metadata `needs_verification` no es un hecho confirmado.
 4. Respeta `authority` — un TIER_3/TIER_4 no es autoridad técnica normativa.
 5. No cites metadata no verificada como si fuera confirmada.

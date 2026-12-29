@@ -20,6 +20,8 @@ risk:
     max_total_drawdown_pct: 0.15
     halt_on_breach: true
 
+  # allowed_symbols: ["BTC/USDT"]  # sin definir = sin restricción
+
   order:
     min_order_usd: 10
     max_order_usd: 1000

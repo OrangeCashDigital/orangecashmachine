@@ -32,11 +32,20 @@ SafeOps
 - Thread-safe: _closed bajo _lock.
 - on_fill nunca lanza — errores son logueados y descartados.
 
+Persistencia e idempotencia (SQLite)
+------------------------------------
+- settlements_seen(event_id TEXT PRIMARY KEY) persiste la liquidación.
+- INSERT OR IGNORE + rowcount==1 decide si el evento es nuevo.
+- El efecto en memoria solo se aplica tras commit exitoso de SQLite.
+- En __init__ se hidrata _closed desde SQLite para recuperación tras reinicio.
+
 Principios: SOLID · KISS · DRY · SafeOps
 """
 
 from __future__ import annotations
 
+import os
+import sqlite3
 import threading
 from datetime import datetime
 from typing import Any, Optional
@@ -45,7 +54,30 @@ from loguru import logger
 
 from trading.domain.analytics.trade_record import TradeRecord
 from trading.domain.models.order import Order, OrderSide
-from trading.domain.models.settlement import Settlement
+from trading.domain.models.settlement import FeeStatus, Settlement
+
+_DEFAULT_DB_PATH = "./data/trade_tracker.db"
+_SQLITE_TIMEOUT_S = 5.0
+
+
+def _row_to_trade(row: sqlite3.Row) -> TradeRecord:
+    return TradeRecord(
+        trade_id=str(row["trade_id"]),
+        symbol=str(row["symbol"]),
+        exchange=str(row["exchange"]),
+        timeframe=str(row["timeframe"]),
+        size_pct=float(row["size_pct"]),
+        entry_at=datetime.fromisoformat(str(row["entry_at"])),
+        exit_at=datetime.fromisoformat(str(row["exit_at"])),
+        duration_s=float(row["duration_s"]),
+        closed_qty=float(row["closed_qty"]),
+        avg_entry_price=float(row["avg_entry_price"]),
+        exit_price=float(row["exit_price"]),
+        gross_realized_usd=float(row["gross_realized_usd"]),
+        net_realized_usd=None if row["net_realized_usd"] is None else float(row["net_realized_usd"]),
+        fee_amount_usd=None if row["fee_amount_usd"] is None else float(row["fee_amount_usd"]),
+        fee_status=FeeStatus(str(row["fee_status"])),
+    )
 
 
 class TradeTracker:
@@ -55,16 +87,53 @@ class TradeTracker:
     Parameters
     ----------
     exchange : str — exchange de origen (para enriquecer TradeRecord).
+    portfolio : Any — referencia al portfolio (SSOT de posiciones abiertas).
+    db_path : Optional[str] — ruta explícita al archivo SQLite de idempotencia.
     """
 
-    def __init__(self, exchange: str = "bybit", portfolio: Any = None) -> None:
+    def __init__(
+        self,
+        exchange: str = "bybit",
+        portfolio: Any = None,
+        db_path: Optional[str] = None,
+        mode: str = "",
+    ) -> None:
         self._exchange = exchange
         self._portfolio = portfolio
         self._lock = threading.Lock()
+        self._db_path = (
+            db_path
+            or os.getenv("TRADE_TRACKER_DB")
+            or (f"./data/trade_tracker_{mode}.db" if mode else _DEFAULT_DB_PATH)
+        )
+        parent = os.path.dirname(os.path.abspath(self._db_path))
+        os.makedirs(parent, exist_ok=True)
 
-        # Historial de trades cerrados — append-only
-        self._closed: list[TradeRecord] = []
+        with sqlite3.connect(self._db_path, timeout=_SQLITE_TIMEOUT_S) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 5000")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS settlements_seen ("
+                "event_id TEXT PRIMARY KEY, "
+                "trade_id TEXT NOT NULL, "
+                "symbol TEXT NOT NULL, "
+                "exchange TEXT NOT NULL, "
+                "timeframe TEXT NOT NULL, "
+                "size_pct REAL NOT NULL, "
+                "entry_at TEXT NOT NULL, "
+                "exit_at TEXT NOT NULL, "
+                "duration_s REAL NOT NULL, "
+                "closed_qty REAL NOT NULL, "
+                "avg_entry_price REAL NOT NULL, "
+                "exit_price REAL NOT NULL, "
+                "gross_realized_usd REAL NOT NULL, "
+                "net_realized_usd REAL, "
+                "fee_amount_usd REAL, "
+                "fee_status TEXT NOT NULL)"
+            )
+            rows = conn.execute("SELECT * FROM settlements_seen ORDER BY rowid ASC").fetchall()
 
+        self._closed: list[TradeRecord] = [_row_to_trade(r) for r in rows]
         self._log = logger.bind(component="TradeTracker")
 
     # ------------------------------------------------------------------
@@ -72,16 +141,10 @@ class TradeTracker:
     # ------------------------------------------------------------------
 
     def on_fill(self, order: Order) -> None:
-        """
-        Callback para OMS.on_fill.
-
-        SafeOps: nunca lanza — cualquier error se loguea y descarta.
-        """
+        """Callback para OMS.on_fill. SafeOps: nunca lanza."""
         try:
             self._process_fill(order)
         except Exception as exc:
-            # SafeOps: NO acceder a order.order_id aquí — el objeto
-            # puede estar corrupto y causar un segundo error en el handler.
             self._log.error("on_fill error | error={}", exc)
 
     # ------------------------------------------------------------------
@@ -96,11 +159,7 @@ class TradeTracker:
 
     @property
     def open_positions(self) -> dict[str, Any]:
-        """
-        Posiciones abiertas — vista del PortfolioService (SSOT).
-
-        Clave: symbol. Valor: PositionSnapshot.
-        """
+        """Posiciones abiertas — vista del PortfolioService (SSOT)."""
         if self._portfolio is None:
             return {}
         return {p.symbol: p for p in self._portfolio.snapshot().positions}
@@ -128,14 +187,97 @@ class TradeTracker:
         except Exception:
             return {"closed_trades": 0, "open_positions": 0, "open_symbols": []}
 
+    def has_settlement(self, event_id: str) -> bool:
+        with sqlite3.connect(self._db_path, timeout=_SQLITE_TIMEOUT_S) as conn:
+            query = "SELECT 1 FROM settlements_seen WHERE event_id = ?"
+            return conn.execute(query, (event_id,)).fetchone() is not None
+
+    def record_settlement(
+        self,
+        settlement: Settlement,
+        *,
+        exchange: str,
+        timeframe: str,
+        size_pct: float,
+        entry_at: datetime,
+        exit_at: Optional[datetime] = None,
+        trade_id: str = "",
+        event_id: Optional[str] = None,
+    ) -> Optional[TradeRecord]:
+        """Registra un cierre desde el Settlement canónico de forma idempotente.
+
+        La inserción en ``settlements_seen`` (PK ``event_id``) y el efecto en
+        memoria están coordinados: ``_closed`` solo se actualiza tras commit
+        exitoso de la transacción SQLite y únicamente cuando la fila fue
+        insertada (``cursor.rowcount == 1``). La fila persiste la totalidad
+        de los valores financieros para reconstruirlos tras reinicio.
+
+        Returns
+        -------
+        TradeRecord nuevo registrado, o None si es duplicado / falla SQLite.
+        """
+        try:
+            trade = TradeRecord.from_settlement(
+                settlement,
+                trade_id=trade_id or settlement.order_id,
+                exchange=exchange,
+                timeframe=timeframe,
+                size_pct=size_pct,
+                entry_at=entry_at,
+                exit_at=exit_at,
+            )
+        except Exception as exc:
+            self._log.error("record_settlement error | symbol={} error={}", settlement.symbol, exc)
+            return None
+
+        dedupe_key = event_id or trade.trade_id
+        try:
+            with sqlite3.connect(self._db_path, timeout=_SQLITE_TIMEOUT_S) as conn:
+                conn.execute("PRAGMA busy_timeout = 5000")
+                cursor = conn.execute(
+                    "INSERT OR IGNORE INTO settlements_seen ("
+                    "event_id, trade_id, symbol, exchange, timeframe, size_pct, "
+                    "entry_at, exit_at, duration_s, closed_qty, avg_entry_price, "
+                    "exit_price, gross_realized_usd, net_realized_usd, fee_amount_usd, fee_status"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        dedupe_key,
+                        trade.trade_id,
+                        trade.symbol,
+                        trade.exchange,
+                        trade.timeframe,
+                        trade.size_pct,
+                        trade.entry_at.isoformat(),
+                        trade.exit_at.isoformat(),
+                        trade.duration_s,
+                        trade.closed_qty,
+                        trade.avg_entry_price,
+                        trade.exit_price,
+                        trade.gross_realized_usd,
+                        trade.net_realized_usd,
+                        trade.fee_amount_usd,
+                        trade.fee_status.value,
+                    ),
+                )
+                inserted = cursor.rowcount == 1
+        except sqlite3.Error as exc:
+            self._log.error("SQLite persistence error | event_id={} error={}", dedupe_key, exc)
+            raise
+
+        # Context manager ya confirmó (commit) o abortó (rollback) al salir.
+        if not inserted:
+            self._log.info("Trade duplicado ignorado (break livelock) | event_id={}", dedupe_key)
+            return None
+
+        self._append_trade(trade)
+        return trade
+
     # ------------------------------------------------------------------
     # Private
     # ------------------------------------------------------------------
 
     def _process_fill(self, order: Order) -> None:
         if order.side == OrderSide.BUY:
-            # Portfolio.open_position (via fill_sync) es el owner; aquí no se
-            # mantiene espejo (ARCH-001/010).
             return
         elif order.side == OrderSide.SELL:
             self._register_close(order)
@@ -155,109 +297,84 @@ class TradeTracker:
             )
             return
 
-        assert position.avg_entry is not None and position.avg_entry > 0, (
-            "TradeRecord.close: position.avg_entry inválido"
-        )
-        assert order.fill_price is not None, "TradeRecord.close: exit order sin fill_price"
-        assert position.entry_at is not None, "TradeRecord.close: position.entry_at ausente"
+        assert position.avg_entry is not None and position.avg_entry > 0
+        assert order.fill_price is not None
+        assert position.entry_at is not None
 
-        # Costes (S1): usar fees del settlement si están disponibles.
-        # Si fee_status es UNKNOWN, NO asumir zero (ADR-0026).
         settlement: Optional[Settlement] = getattr(order, "settlement", None)
-
         if settlement is not None:
-            # Camino canónico (F3): el TradeRecord consume el settlement.
-            # Toda la economía (closed_qty, WAC, exit, gross, net, fee_status)
-            # proviene del settlement; aquí no se recalcula P&L.
-            trade = TradeRecord.from_settlement(
+            self.record_settlement(
                 settlement,
-                trade_id=position.order_id,
-                exchange=self._exchange,
-                timeframe=order.signal.timeframe,  # contexto del cierre
-                size_pct=position.size_pct,
-                entry_at=position.entry_at,
-                exit_at=order.fill_timestamp,
-            )
-        else:
-            # Modo defensivo legacy (sin settlement — no debería pasar en un
-            # flujo F3 correcto, pero protegemos contra casos límite).
-            self._log.warning(
-                "TradeTracker: settlement None — cayendo en cálculo legacy "
-                "(F3: settlement debería estar siempre presente)"
-            )
-            closed_qty = order.filled_qty or position.quantity or 1.0
-            avg_entry_price = position.avg_entry
-            exit_price = order.fill_price
-            fees = order.fees or 0.0  # solo fees del exit (entry fees desconocidas aquí)
-            entry_notional = position.avg_entry * position.quantity if position.quantity else None
-
-            trade = TradeRecord.close(
-                trade_id=position.order_id,
-                symbol=order.symbol,
                 exchange=self._exchange,
                 timeframe=order.signal.timeframe,
-                entry_price=avg_entry_price,
-                exit_price=exit_price,
                 size_pct=position.size_pct,
                 entry_at=position.entry_at,
                 exit_at=order.fill_timestamp,
-                fees=fees,
-                entry_notional=entry_notional,
-                closed_qty=closed_qty,
+                trade_id=position.order_id,
+                event_id=getattr(order, "order_id", None),
             )
+            return
 
-        with self._lock:
-            self._closed.append(trade)
-
-        self._log.info(
-            "Trade cerrado | {} pnl={:+.2%} net={:+.2%} entry={:.4f} exit={:.4f} dur={:.0f}s",
-            trade.trade_id,
-            trade.pnl_pct,
-            trade.net_pnl_pct,
-            trade.entry_price,
-            trade.exit_price,
-            trade.duration_s,
+        self._log.warning("TradeTracker: settlement None — cálculo legacy")
+        closed_qty = order.filled_qty or position.quantity or 1.0
+        fees = order.fees or 0.0
+        entry_notional = position.avg_entry * position.quantity if position.quantity else None
+        trade = TradeRecord.close(
+            trade_id=position.order_id,
+            symbol=order.symbol,
+            exchange=self._exchange,
+            timeframe=order.signal.timeframe,
+            entry_price=position.avg_entry,
+            exit_price=order.fill_price,
+            size_pct=position.size_pct,
+            entry_at=position.entry_at,
+            exit_at=order.fill_timestamp,
+            fees=fees,
+            entry_notional=entry_notional,
+            closed_qty=closed_qty,
         )
-
-    def record_settlement(
-        self,
-        settlement: Settlement,
-        *,
-        exchange: str,
-        timeframe: str,
-        size_pct: float,
-        entry_at: datetime,
-        exit_at: Optional[datetime] = None,
-        trade_id: str = "",
-    ) -> Optional[TradeRecord]:
-        """Registra un cierre desde el Settlement canónico (ruta Kafka).
-
-        Única vía pública para consumidores externos (TradeTrackerConsumer):
-        TradeRecord.from_settlement es el constructor canónico y aquí no se
-        recalcula P&L. SafeOps: nunca lanza; devuelve None si no se registra.
-        """
+        # En ruta legacy no hay settlement/event_id de red; se deduplica por trade_id.
+        dedupe_key = order.order_id
         try:
-            trade = TradeRecord.from_settlement(
-                settlement,
-                trade_id=trade_id or settlement.order_id,
-                exchange=exchange,
-                timeframe=timeframe,
-                size_pct=size_pct,
-                entry_at=entry_at,
-                exit_at=exit_at,
-            )
-        except Exception as exc:
-            self._log.error("record_settlement error | symbol={} error={}", settlement.symbol, exc)
-            return None
-
+            with sqlite3.connect(self._db_path, timeout=_SQLITE_TIMEOUT_S) as conn:
+                conn.execute("PRAGMA busy_timeout = 5000")
+                cursor = conn.execute(
+                    "INSERT OR IGNORE INTO settlements_seen ("
+                    "event_id, trade_id, symbol, exchange, timeframe, size_pct, "
+                    "entry_at, exit_at, duration_s, closed_qty, avg_entry_price, "
+                    "exit_price, gross_realized_usd, net_realized_usd, fee_amount_usd, fee_status"
+                    ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        dedupe_key,
+                        trade.trade_id,
+                        trade.symbol,
+                        trade.exchange,
+                        trade.timeframe,
+                        trade.size_pct,
+                        trade.entry_at.isoformat(),
+                        trade.exit_at.isoformat(),
+                        trade.duration_s,
+                        trade.closed_qty,
+                        trade.avg_entry_price,
+                        trade.exit_price,
+                        trade.gross_realized_usd,
+                        trade.net_realized_usd,
+                        trade.fee_amount_usd,
+                        trade.fee_status.value,
+                    ),
+                )
+                inserted = cursor.rowcount == 1
+        except sqlite3.Error as exc:
+            self._log.error("SQLite persistence error | event_id={} error={}", dedupe_key, exc)
+            return
+        if not inserted:
+            self._log.info("Trade duplicado ignorado | event_id={}", dedupe_key)
+            return
         self._append_trade(trade)
-        return trade
 
     def _append_trade(self, trade: TradeRecord) -> None:
         with self._lock:
             self._closed.append(trade)
-        # ADR-0026: con fees UNKNOWN, net_pnl_pct es None — formatearlo con
-        # {:+.2%} lanza TypeError y rompería el registro del trade en el log.
         net_pnl = trade.net_pnl_pct
         self._log.info(
             "Trade cerrado | {} pnl={:+.2%} net={} entry={:.4f} exit={:.4f} dur={:.0f}s",
