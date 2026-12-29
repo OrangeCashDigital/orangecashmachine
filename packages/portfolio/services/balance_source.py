@@ -36,6 +36,6 @@ class CachedBalanceSource:
             raise BalanceUnavailableError("saldo aún no leído")
         if currency != snapshot.currency:
             raise BalanceUnavailableError(f"moneda no disponible: {currency}")
-        if snapshot.age_ms(self._now_ms()) > self._max_age_ms:
+        if not 0 <= snapshot.age_ms(self._now_ms()) <= self._max_age_ms:
             raise BalanceUnavailableError("saldo vencido")
         return snapshot
