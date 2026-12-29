@@ -126,8 +126,9 @@ def test_live_and_paper_use_separate_databases(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("symbols", [None, [], ["BTC/USDT"]])
 def test_allowed_symbols_reaches_domain_config(symbols):
-    from ocm.config.schema import RiskConfig as AppRiskConfig
     from trading.bootstrap.composition_root import _map_risk_config
+
+    from ocm.config.schema import RiskConfig as AppRiskConfig
 
     app = AppRiskConfig.model_validate({"allowed_symbols": symbols})
     assert _map_risk_config(app).allowed_symbols == symbols

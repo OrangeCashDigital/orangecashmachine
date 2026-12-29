@@ -101,8 +101,10 @@ class TradeTracker:
         self._exchange = exchange
         self._portfolio = portfolio
         self._lock = threading.Lock()
-        self._db_path = db_path or os.getenv("TRADE_TRACKER_DB") or (
-            f"./data/trade_tracker_{mode}.db" if mode else _DEFAULT_DB_PATH
+        self._db_path = (
+            db_path
+            or os.getenv("TRADE_TRACKER_DB")
+            or (f"./data/trade_tracker_{mode}.db" if mode else _DEFAULT_DB_PATH)
         )
         parent = os.path.dirname(os.path.abspath(self._db_path))
         os.makedirs(parent, exist_ok=True)
