@@ -779,6 +779,7 @@ class RiskConfig(StrictBaseModel):
     stop_loss: RiskStopLossConfig = Field(default_factory=RiskStopLossConfig)
     drawdown: RiskDrawdownConfig = Field(default_factory=RiskDrawdownConfig)
     order: RiskOrderConfig = Field(default_factory=RiskOrderConfig)
+    allowed_symbols: list[str] | None = None
 
 
 class TestingConfig(StrictBaseModel):
