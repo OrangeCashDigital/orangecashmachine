@@ -495,8 +495,11 @@ class CCXTAdapter(ExchangeAdapter):
             raise ExchangeAdapterError(f"fetch_balance no soportado en {self._exchange_id}")
         client = await self._get_client()
         async with self._limiter.slot():
+            read_at_ms = 0
 
             async def _call() -> Dict[str, Any]:
+                nonlocal read_at_ms
+                read_at_ms = int(time.time() * 1000)
                 return cast(
                     Dict[str, Any],
                     await asyncio.wait_for(
@@ -506,12 +509,22 @@ class CCXTAdapter(ExchangeAdapter):
                 )
 
             try:
-                read_at_ms = int(time.time() * 1000)
-                return parse_unified_balance(await self._resilience.retry_call(_call), read_at_ms)
+                _t0 = time.perf_counter()
+                raw = await self._resilience.retry_call(_call)
+                self._throttle.record_success(latency_ms=(time.perf_counter() - _t0) * 1000)
+                return parse_unified_balance(raw, read_at_ms)
             except ExchangeCircuitOpenError:
                 self._handle_circuit_open("fetch_balance")
                 raise
-            except (RetryExhaustedError, asyncio.TimeoutError, ccxt.BaseError, ValueError) as exc:
+            except RetryExhaustedError as exc:
+                self._throttle.record_error(error_type=exc.error_type)
+                if exc.error_type == "rate_limit":
+                    self._throttle.record_rate_limit_hit()
+                raise ExchangeAdapterError(f"fetch_balance falló: {exc}") from exc
+            except asyncio.TimeoutError as exc:
+                self._throttle.record_error(error_type="timeout")
+                raise ExchangeAdapterError("fetch_balance timeout") from exc
+            except (ccxt.BaseError, ValueError) as exc:
                 raise ExchangeAdapterError(f"fetch_balance falló: {exc}") from exc
 
     async def fetch_order(
