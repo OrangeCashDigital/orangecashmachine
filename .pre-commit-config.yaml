@@ -43,14 +43,15 @@ repos:
         pass_filenames: false
       - id: bandit
         name: Bandit security (R6)
-        entry: uv run bandit -r apps ocm packages shared infrastructure -ll
+        entry: uv run bandit -ll
         language: system
-        pass_filenames: false
+        pass_filenames: true
+        types: [python]
       - id: yamllint
         name: Lint YAML files
-        entry: uvx yamllint -c .yamllint .
+        entry: uvx yamllint -c .yamllint
         language: system
-        pass_filenames: false
+        pass_filenames: true
         types: [yaml]
       - id: vulture-dead-code
         name: Vulture dead code detection (non-blocking)
