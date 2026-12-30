@@ -143,7 +143,15 @@ class ConcretePipelineFactory:
         if request.resilience is not None:
             config_kwargs["resilience"] = request.resilience
         if request.credentials is not None:
-            config_kwargs["credentials"] = request.credentials
+            # CCXT-style keys -> ExchangeConfig field names
+            for source, target in (
+                ("apiKey", "api_key"),
+                ("secret", "api_secret"),
+                ("password", "api_password"),
+                ("enableRateLimit", "enableRateLimit"),
+            ):
+                if source in request.credentials:
+                    config_kwargs[target] = request.credentials[source]
 
         exc_cfg = ExchangeConfig(**config_kwargs)
 
