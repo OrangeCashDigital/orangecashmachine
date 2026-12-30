@@ -14,8 +14,8 @@
   `credential.helper`, `.gitconfig`, `.env` ni ningún otro sitio.
 - Si un comando está bloqueado por el entorno: PARAR. No sustituir,
   no probar variantes, no rodear. Pedir al humano que lo ejecute.
-- `git push origin <rama>` y `gh pr create` solo con confirmación humana
-  explícita (permiso `ask` en `opencode.json`).
+- El agente NUNCA ejecuta `git add`, `git commit` ni `git push`;
+  los ejecuta el humano. `gh pr create` requiere confirmación.
 - Ante cualquier duda: proponer y esperar. El merge lo hace siempre el humano.
 
 ---
@@ -69,7 +69,7 @@ contracts, plain `uv sync` for tests+config.
 
     ruff check --fix → ruff format
 
-If hooks modify files: stop and report. The human re-stages and commits; agents may run `git add/commit` (never `add -A`/`add .`); `push` and `commit --amend` require human confirmation; agents never run `git reset/stash/rebase/merge`, force-push, `--no-verify` or `gh pr merge`. Never skip hooks.
+If hooks modify files: stop and report. The human stages, commits and pushes.
 
 ## Dependency direction
 
@@ -222,7 +222,7 @@ The skill is procedural and never authority; ADR-0054 is accepted as documentati
 
 ## Agent rules (OpenCode / OmO)
 
-- Agent git policy (SSOT: `opencode.json`; patterns are a guardrail, not a guarantee): allow `fetch/switch/pull --ff-only/add <paths>/commit`, read-only `branch`; ask `push`, `commit --amend`, `gh pr create`; deny `add -A`/`add .`/`--all`/`-f`, `commit -n`/`--no-verify`, `switch -f/--discard-changes`, `reset/stash/rebase/merge`, force-push/delete, branch delete/force, `clean`, `gh pr merge`. The human merges PRs.
+- Agent git policy (SSOT: `opencode.json`; a guardrail, not a guarantee): agents never `add`, `commit` or `push`; `switch` and `pull --ff-only` ask. The human commits, pushes and merges.
 - Never read or print `.env` or secrets. Never run `uv run ocm --cfg job` (it prints secrets).
 - Gate before reporting done: `uv run ruff check . && uv run lint-imports --config architecture_linter/importlinter.toml && uv run pytest tests/ -x -q`.
 - Do not run `/init-deep` or create nested AGENTS.md files.
@@ -279,8 +279,7 @@ Antes de crear rama nueva, el agente:
 
 - **Prohibido** crear rama desde otra feature branch.
 - **Prohibido** crear rama con cambios sin commitear.
-- `switch` (con `-c`) y `pull --ff-only` son los únicos verbos
-  permitidos por SSOT L224; `checkout` y `pull --rebase` no.
+- `switch -c` y `pull --ff-only` requieren confirmación (`ask`).
 
 ### R-GIT-3 — Antes de mergear: evidenciar y DETENER (merge = human-only)
 
@@ -304,10 +303,9 @@ El humano decide si reorganiza la rama o cierra el PR.
 
 ### R-GIT-4 — Squash vs merge: human-only
 
-El humano decide `--squash` o `--merge` viendo la evidencia de R-GIT-3.
+El humano decide `--squash` o `--rebase` viendo la evidencia de R-GIT-3.
 El agente no ejecuta ninguno de los dos (`gh pr merge` prohibido).
-Preferencia del proyecto: `--squash` para PRs de 1-3 commits propios;
-`--merge` si hay >3 commits con historia útil.
+Preferencia: `--squash`. `main` exige historia lineal.
 
 ### R-GIT-5 — `--admin` es human-only
 
@@ -330,8 +328,7 @@ El agente no corre `gh pr merge` en ningún caso.
 - Si un "fix(deps)" contiene cambios de ADR/docs → no es un fix(deps).
   Reorganizar (el humano) o cambiar el mensaje.
 - Conventional Commits: feat, fix, docs, test, style, refactor, chore.
-- El agente puede hacer `git commit` (SSOT L224); `push` requiere
-  confirmación humana explícita.
+- El agente propone el mensaje; el humano hace commit y push.
 
 ### R-GIT-8 — Cero force-push
 
@@ -348,7 +345,7 @@ El agente no corre `gh pr merge` en ningún caso.
   `git cherry-pick`, `git am` o equivalente.
 - Si un PR está BLOCKED:
   1. Diagnostica: `gh pr checks <n>` y `gh run view <run-id> --log-failed`.
-  2. Corrige en la rama del PR (nuevo commit) y hace push.
+  2. Corrige en la rama del PR; el humano hace commit y push.
   3. Espera checks verdes.
   4. Si sigue BLOCKED, **DETIENE** y reporta al humano.
 - Solo el humano cierra PRs.
@@ -369,35 +366,6 @@ Complementa R-GIT-5 (que ya establece `--admin` como human-only).
 - Si `false`: `--admin` es válido solo cuando todos los checks están verdes
   y el único bloqueante son reviews pendientes.
 - **Nunca** `--admin` para saltarse checks rojos.
-
-## Clarificación sobre "DETIENE y reporta" (override local)
-
-Las reglas del proyecto que dicen "DETIENE y reporta al humano" o
-"stop and report" aplican SOLO a bloqueos reales verificables.
-Un bloqueo real requiere, obligatoriamente, los tres elementos:
-
-  1) comando exacto ejecutado
-  2) exit code numérico
-  3) stderr literal (no parafraseado)
-
-Sin esos tres elementos, NO existe bloqueo y NO se aplica "DETIENE y
-reporta". En su lugar aplican las reglas globales de
-~/.config/opencode/AGENTS.md:
-  - Prohibido narrar en futuro ("procederé", "implementaré").
-  - Prohibido entregar "informes intermedios" o "estado: IN_PROGRESS".
-  - Si el agente está ejecutando una tarea, CONTINÚA hasta terminarla
-    o hasta encontrar un bloqueo real con los tres elementos arriba.
-  - "Gate before reporting done" se cumple ejecutando los comandos y
-    pegando su output literal; NO es una excusa para detenerse antes.
-
-Los gates de seguridad legítimos siguen vigentes:
-  - Hooks que modifican archivos: DETIENE y reporta (correcto).
-  - push / commit --amend: requieren confirmación humana (correcto).
-  - BLOCKED real con error literal: DETIENE y reporta (correcto).
-
-La prohibición de narrar en futuro y de entregar reportes intermedios
-es una regla transversal que NO se ve relajada por ninguna regla del
-proyecto. Si hay conflicto percibido, aplica esta sección.
 
 ## Compactación no es entrega
 
