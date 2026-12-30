@@ -37,17 +37,17 @@
             "uv run python scripts/check_production_gates.py*": "allow",
             "uv run python scripts/engineering_health_check.py*": "allow",
             "uv run python -m architecture_linter*": "allow",
-            "uv lock*": "allow",
+            "uv lock*": "ask",
             "pytest*": "allow",
             "ruff*": "allow",
             "mypy*": "allow",
             "semgrep*": "allow",
-            "git add*": "allow",
-            "git commit*": "allow",
-            "git switch*": "allow",
+            "git add*": "deny",
+            "git commit*": "deny",
+            "git switch*": "ask",
             "git checkout*": "ask",
-            "git pull --ff-only*": "allow",
-            "git push origin*": "ask",
+            "git pull --ff-only*": "ask",
+            "git push origin*": "deny",
             "gh pr create*": "ask",
             "git commit --amend*": "deny",
             "git commit *--amend*": "deny",
@@ -132,7 +132,8 @@
             "git add* . *": "deny",
             "git switch* -f*": "deny",
             "git switch* --force*": "deny",
-            "git switch* --discard-changes*": "deny"
+            "git switch* --discard-changes*": "deny",
+            "git push*": "deny"
         },
         "read": {
             "*.env": "deny",
@@ -173,5 +174,20 @@
         }
     },
     "_comment_permission_edit": "permission.edit y permission.write NO estan soportados en esta version de OpenCode. Proteccion real en .githooks/pre-commit y pre-push con GIT_HUMAN_OVERRIDE=1.",
-    "_comment_protected_files": "opencode.json, AGENTS.md, CONTRIBUTING.md, .githooks/*, .github/**"
+    "_comment_protected_files": "opencode.json, AGENTS.md, CONTRIBUTING.md, .githooks/*, .github/**",
+    "agent": {
+        "explore": {
+            "permission": {
+                "edit": "deny"
+            }
+        },
+        "plan": {
+            "permission": {
+                "edit": {
+                    "*": "deny",
+                    ".opencode/plans/*.md": "allow"
+                }
+            }
+        }
+    }
 }
