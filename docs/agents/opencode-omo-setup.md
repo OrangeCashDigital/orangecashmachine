@@ -74,73 +74,14 @@ la última que coincide gana: `*.env*` debe ir al final.
 
 ---
 
-## Configuración obligatoria tras clonar (git hooks)
+## Configuración tras clonar
 
-> **Nota**: la sección "Qué trae ya el repo" arriba está desactualizada
-> desde PR #81. Ver "Política de permisos" abajo para el estado actual.
+Ver "Setup tras clonar" en `CONTRIBUTING.md`.
 
-El repo tiene `.githooks/pre-commit` y `.githooks/pre-push` que bloquean
-cambios a archivos de gobernanza (`opencode.json`, `AGENTS.md`,
-`CONTRIBUTING.md`, `.githooks/*`, `.github/**`) sin autorización humana
-explícita.
+## Política de permisos del agente
 
-**Después de clonar, activa los hooks**:
-
-~~~bash
-git config core.hooksPath .githooks
-~~~
-
-Verifica:
-
-~~~bash
-git config --get core.hooksPath
-# Debe devolver: .githooks
-~~~
-
-Sin esto, git usa `.git/hooks/` (vacío por default) y los guardarraíles
-NO se ejecutan. Cualquier agente podría commitear `opencode.json` sin el
-override humano.
-
-**Para autorizar cambios a archivos de gobernanza (solo humano)**:
-
-~~~bash
-GIT_HUMAN_OVERRIDE=1 git commit -m "..."
-GIT_HUMAN_OVERRIDE=1 git push
-~~~
-
-**El agente NUNCA debe usar `GIT_HUMAN_OVERRIDE=1`.** Está en `deny` de
-`opencode.json`.
-
-## Política de permisos del agente (actualizada)
-
-`opencode.json` define permisos por herramienta:
-
-- `permission.bash` (131 patrones): allow / ask / deny.
-  - **allow**: lectura pura (`git status|diff|log|show|blame|ls-files|
-    rev-parse|check-ignore`, `git fetch`, `git ls-remote`,
-    `gh pr view|checks`, `gh run view|list`, `ls`, `cat`, `grep`, etc.)
-  - **allow (git de trabajo)**: `git add`, `git commit`, `git switch`,
-    `git pull --ff-only`, sin confirmación. Siguen en deny `git add -A/
-    --all/./-f/--force` y `git switch -f/--force/--discard-changes`, con
-    la opción en cualquier posición.
-  - **allow (prelude)**: `export CI=*` — permite el prelude exacto
-    que OpenCode añade a cada comando bash. NO abre `export*`
-    genérico (que permitiría `export AWS_SECRET_ACCESS_KEY=...`).
-    Antes de #99 este deny bloqueaba bash y el modelo fabricaba
-    output en `part.type=text`.
-  - **ask** (confirmación humana por cada uno): `git push origin`,
-    `gh pr create`.
-  - **deny** (permanente): `gh pr merge`, `gh api`, `git push --force/-f/
-    --delete`, `git reset`, `git rebase`, `git merge`, `git stash`,
-    `git clean`, `git branch -D/-d`, `git commit --amend/-n/--no-verify`,
-    y toda evasión (`export`, `env`, `curl`, `ssh`, `scp`, `bash -c`,
-    `sh -c`, `python -c`, `eval`, `exec`, `source`, `xargs`, `nohup`,
-    `nice`, `time`, `script`, `setsid`, `wget`, `nc`, `rsync`).
-- `permission.read`: `.env*` en deny (excepto `.env.example`).
-- `permission.edit` y `permission.write`: **NO SOPORTADOS** por OpenCode
-  2.46+. El agente PUEDE editar archivos con Edit/Write. La mitigación
-  real son los git hooks: aunque edite `opencode.json`, el commit está
-  bloqueado.
+La fuente única es `opencode.json`; las reglas, `AGENTS.md`.
+Comprueba los permisos efectivos con `opencode agent list`.
 
 ## Verificación empírica (validado en PR #81)
 

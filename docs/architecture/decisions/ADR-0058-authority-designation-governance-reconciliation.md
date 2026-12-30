@@ -77,3 +77,9 @@ Sin fecha de caducidad. Revisable si cambia la titularidad de la cuenta OrangeCa
 - docs/governance/AUDIT_PROTOCOL.md §N (estructura D-XXX para decisiones humanas).
 - docs/plans/tracking.yaml (bloque vcom_designacion_autoridad, VCOM-2 = DECIDED).
 - docs/architecture/GOVERNANCE.md (sección "Autoridad decisoria").
+
+## Enmienda 2026-12-30: registro de decisiones
+
+Se retiran `.githooks/` y `GIT_HUMAN_OVERRIDE`. Donde este ADR exige
+"commit firmado con GIT_HUMAN_OVERRIDE=1", vale un commit del titular
+integrado en `main` mediante PR.
