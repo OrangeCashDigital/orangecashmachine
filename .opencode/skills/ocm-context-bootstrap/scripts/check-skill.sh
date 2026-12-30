@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+unset GIT_DIR GIT_WORK_TREE
 # Read-only validator (agentskills.io rules). Usage: bash scripts/check-skill.sh
 D="$(cd "$(dirname "$0")/.." && pwd)"; fail=0
 n=$(sed -n 's/^name: *//p' "$D/SKILL.md" | head -1)
