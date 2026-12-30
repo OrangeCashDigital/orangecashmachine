@@ -232,38 +232,24 @@ The skill is procedural and never authority; ADR-0054 is accepted as documentati
 
 Guía de instalación y configuración: `docs/agents/opencode-omo-setup.md`.
 
-### Limitación conocida de OpenCode (permission.edit/write)
+### Protecciones
 
-`permission.edit` y `permission.write` NO están soportados en esta
-versión de OpenCode. El agente PUEDE editar archivos con Edit/Write
-sin restricción del entorno.
-
-**Mitigación**:
-- `.githooks/pre-commit` y `.githooks/pre-push` bloquean commits/pushes
-  que toquen `opencode.json`, `AGENTS.md`, `CONTRIBUTING.md`,
-  `.githooks/*` y `.github/**`.
-- Override: `GIT_HUMAN_OVERRIDE=1` (variable de entorno, solo humano).
-- El agente NUNCA debe ejecutar `git commit` ni `git push` con esa
-  variable. Es exclusiva del humano.
-- `git commit --no-verify` está en deny, así que el agente no puede
-  saltarse los hooks.
-
----
-
+- `opencode.json` deniega `git add/commit/push` y editar los archivos de gobernanza.
+- Es una barandilla: el control real es la protección de `main` y el CI.
 
 ---
 
 ## Reglas de operación con Git (v2 post-incidente 2026-10-26)
 
 Estas reglas están alineadas con la política SSOT existente
-(`opencode.json` L224, AGENTS.md L71). **Donde el agente no puede
+. **Donde el agente no puede
 actuar solo, la regla dice DETENTE.**
 
 ### R-GIT-1 — Un tema por PR
 
 - **Un PR = un tema** (deps / ADR / fix / test / docs). No mezclar.
 - Si surge un segundo tema: **el agente DETIENE y pregunta al humano**.
-  El agente **no ejecuta** `git stash` (SSOT L71/L224 lo deniega).
+  El agente **no ejecuta** `git stash`.
 - El humano decide: stash, rama WIP separada, o descartar.
 - Un PR con >500 líneas o >5 ficheros requiere justificación en el cuerpo.
 
@@ -283,7 +269,7 @@ Antes de crear rama nueva, el agente:
 
 ### R-GIT-3 — Antes de mergear: evidenciar y DETENER (merge = human-only)
 
-El agente **nunca** ejecuta `gh pr merge` (SSOT L71/L224). El agente:
+El agente **nunca** ejecuta `gh pr merge`. El agente:
 
     git fetch origin
     git log --oneline origin/main..HEAD         # log: 2 puntos (commits nuevos)
@@ -298,7 +284,7 @@ Presenta la evidencia y **DETIENE**.
 
 Si aparecen commits o ficheros ajenos al tema del PR:
 **el agente DETIENE y reporta al humano**. El agente **no ejecuta**
-`git rebase`, `reset` ni `--force-with-lease` (SSOT L71/L224 los deniega).
+`git rebase`, `reset` ni `--force-with-lease`.
 El humano decide si reorganiza la rama o cierra el PR.
 
 ### R-GIT-4 — Squash vs merge: human-only
@@ -318,9 +304,9 @@ El agente no corre `gh pr merge` en ningún caso.
 ### R-GIT-6 — Pull nunca con `rebase`
 
 - Configurado: `git config --global pull.rebase false`.
-- El agente usa **solo** `git pull --ff-only origin <branch>` (SSOT L224).
+- El agente usa **solo** `git pull --ff-only origin <branch>`.
 - Si falla por non-ff, el agente **DETIENE y pregunta al humano**.
-- El agente **no ejecuta** `git pull --rebase` ni `git rebase` (SSOT L71/L224).
+- El agente **no ejecuta** `git pull --rebase` ni `git rebase`.
 
 ### R-GIT-7 — Mensaje truthful
 
@@ -333,7 +319,7 @@ El agente no corre `gh pr merge` en ningún caso.
 ### R-GIT-8 — Cero force-push
 
 - El agente **nunca** ejecuta `git push --force`, `--force-with-lease`,
-  ni `--delete` (SSOT L71/L224).
+  ni `--delete`.
 - Si el flujo requiere reescribir historia: **el agente DETIENE** y el
   humano decide con `--force-with-lease` (nunca `--force`).
 - `main` está protegido: cualquier force-push rebota por branch protection.
