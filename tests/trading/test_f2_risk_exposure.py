@@ -35,8 +35,7 @@ Principios: Aislamiento (sin Redis, sin Iceberg, sin red) · Fail-Fast ·
 Nomenclatura test_<condición>.
 """
 
-from __future__ import annotations
-
+import time
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -61,7 +60,26 @@ from trading.ports.outbound.transport import ExchangeOrderStatus as TStatus
 from trading.ports.outbound.transport import OrderResult, OrderState
 from trading.risk.manager import RiskManager
 
+from shared.contracts.boundaries import BalanceSnapshot
+
 _NOW = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+
+
+class _FakeBalancePort:
+    def __init__(self, available: float = 10_000.0):
+        self._available = available
+
+    def get_balance(self, currency: str = "USDT") -> BalanceSnapshot:
+        return BalanceSnapshot(
+            currency="USDT",
+            total=self._available,
+            available_operational=self._available,
+            locked=0.0,
+            unrealised_pnl=0.0,
+            read_at_ms=0,
+            source="test",
+        )
+
 
 _Fill = tuple[Optional[float], Optional[float], Optional[float]]
 
@@ -103,12 +121,31 @@ def _signal(side: str, price: float, quantity: Optional[float] = None) -> Signal
     )
 
 
+class _StaticBalancePort:
+    def __init__(self, capital: float):
+        self._capital = capital
+
+    def get_balance(self, currency: str = "USDT") -> BalanceSnapshot:
+        return BalanceSnapshot(
+            currency=currency,
+            total=self._capital,
+            available_operational=self._capital,
+            locked=0.0,
+            unrealised_pnl=0.0,
+            read_at_ms=int(time.time() * 1000),
+            source="test",
+        )
+
+
 def _chain(executor) -> tuple[OMS, PortfolioService, RiskManager]:
     """OMS + fill_sync + PortfolioService + TradeTracker reales, en memoria."""
     store = InMemoryPositionStore()
     portfolio = PortfolioService(capital_usd=10_000.0, store=store, exchange="bybit")
-    tracker = TradeTracker(exchange="bybit")
-    risk = RiskManager(config=RiskConfig())
+    tracker = TradeTracker(exchange="bybit", portfolio=portfolio, mode="paper")
+    risk = RiskManager(
+        config=RiskConfig(),
+        balance_port=_StaticBalancePort(10_000.0),
+    )
     oms = OMS(
         risk_manager=risk,
         executor=executor,
@@ -291,7 +328,7 @@ def test_min_order_usd_blocks_small_entries_but_not_reductions() -> None:
     """TEST 6: min_order_usd gobierna ENTRADAS; una reducción no se rechaza
     porque su notional no coincida con el sizing de una nueva posición."""
     cfg = RiskConfig(order=OrderLimits(min_order_usd=600.0, max_order_usd=1000.0))
-    risk = RiskManager(config=cfg, capital_usd=10_000.0)
+    risk = RiskManager(config=cfg, balance_port=_FakeBalancePort())
     portfolio = PortfolioService(capital_usd=10_000.0, store=InMemoryPositionStore(), exchange="bybit")
     tracker = TradeTracker(exchange="bybit")
     oms = OMS(
@@ -323,22 +360,21 @@ def test_min_order_usd_blocks_small_entries_but_not_reductions() -> None:
     assert sell.quantity == pytest.approx(0.01)
 
 
-def test_max_order_usd_clamps_entry_sizing() -> None:
-    """TEST 6: comportamiento actual de max_order_usd sobre ENTRADAS — el
-    size_pct de asignación se clampa a max_order_usd / capital."""
+def test_max_order_usd_rejects_entry_sizing() -> None:
+    """TEST 6: sizing > max_order_usd DEBE rechazar (no clamp)."""
     cfg = RiskConfig(order=OrderLimits(min_order_usd=10.0, max_order_usd=400.0))
-    risk = RiskManager(config=cfg, capital_usd=10_000.0)
+    risk = RiskManager(config=cfg, balance_port=_FakeBalancePort())
 
     decision = risk.evaluate(_signal("buy", price=100.0))
-    assert decision.approved
-    assert decision.size_pct == pytest.approx(400.0 / 10_000.0), "clamp a max_order_usd"
+    assert decision.approved is False
+    assert "max_order_usd_exceeded" in (decision.reason or "")
 
 
 def test_validate_skips_max_open_positions_for_reduction() -> None:
     """TEST 6/7: con el límite de posiciones alcanzado, un BUY se rechaza pero
     un SELL (reducción) pasa — no se bloquea un cierre por regla de entrada."""
     cfg = RiskConfig(position=PositionConfig(max_position_pct=0.05, max_open_positions=1))
-    risk = RiskManager(config=cfg, capital_usd=10_000.0)
+    risk = RiskManager(config=cfg, balance_port=_FakeBalancePort())
     # ARCH-001/010: el conteo se deriva de _positions. Simular 1 posición HELD
     # vía la API real (record_position), no vía record_open() (no-op).
     risk.record_position("BTC/USDT", quantity=1.0, avg_entry=100.0)
@@ -374,7 +410,8 @@ def test_stop_loss_reduction_not_treated_as_opening() -> None:
         config=RiskConfig(
             position=PositionConfig(max_position_pct=0.05, max_open_positions=1),
             stop_loss=stop,
-        )
+        ),
+        balance_port=_FakeBalancePort(),
     )
     risk.record_open()  # la posición HELD ya está contada → límite alcanzado
     oms = OMS(
@@ -428,7 +465,7 @@ def test_unknown_quantity_not_invented() -> None:
 
 def test_record_position_reflects_real_executed_state() -> None:
     """INV-F2-01 directo: risk.quantity es exactamente la cantidad ejecutada."""
-    risk = RiskManager(config=RiskConfig(), capital_usd=10_000.0)
+    risk = RiskManager(config=RiskConfig(), balance_port=_FakeBalancePort())
     risk.record_open()
     risk.record_position("BTC/USDT", 0.37, 49_800.0)
 
