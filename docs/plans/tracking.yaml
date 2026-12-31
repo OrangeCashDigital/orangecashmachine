@@ -3376,6 +3376,16 @@ hallazgos:
   descripcion: 'Ubicación única o documentar la división como intencional'
   cadena:
     origen: '#346'
+- id: B-68
+  hallazgo_informe: 'Issue #380: CCXTAdapter._initialize puede lanzar UnboundLocalError si _configure_client falla antes de asignar client'
+  fase: F2
+  prioridad: ALTA
+  estado: EN_CURSO
+  estado_auditoria: CONFIRMADO
+  evidencia: 'packages/market_data/adapters/outbound/exchange/ccxt_adapter.py:756-777: client se asigna dentro de try y se usa en except antes de existir si _configure_client lanza.'
+  descripcion: 'Inicializar client en cada intento, limpiar solo clientes existentes, conservar el error original y añadir tests de reintentos.'
+  cadena:
+    origen: '#380'
 - id: F-OCM-14
   hallazgo_informe: F-OCM-14
   fase: F2

@@ -754,6 +754,7 @@ class CCXTAdapter(ExchangeAdapter):
         last_exc: Optional[Exception] = None
 
         for attempt in range(1, _INIT_RETRIES + 1):
+            client: Optional[Any] = None
             try:
                 client = self._configure_client(exchange_class)
                 await self._load_markets_with_cache(client)
