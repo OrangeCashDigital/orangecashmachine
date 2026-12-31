@@ -1,102 +1,164 @@
-# ADR-0066: Condicionar la operación de modelos a evidencia verificable
+# ADR-0066: Gobernar la confianza de modelos y estrategias por evidencia
 
 - Estado: Propuesto
 - Fecha: 2026-12-31
 
 ## Contexto
 
-Calibrar, ejecutar sin errores o tener un backtest rentable no demuestra
-que un modelo sea confiable. Los modelos, estrategias, datasets y
-consumidores de señales de OCM aún no están inventariados.
+Que un componente ejecute sin errores o tenga un backtest rentable no
+demuestra que sea confiable. La pregunta es bajo qué condiciones se puede
+confiar en las señales que produce, y la respuesta cambia con los datos,
+el régimen de mercado y la implementación.
+
+Una auditoría inicial (parcial, por búsqueda de texto) muestra que:
+
+- "Strategy" designa cosas distintas: estrategias de trading
+  (`EMACrossoverStrategy`, produce `Signal`) y de pipeline de datos
+  (`BackfillStrategy`, `IncrementalStrategy`, `RepairStrategy`).
+  `RebalanceService` produce además `RebalanceSignal`.
+- La única estrategia de trading hallada es `EMACrossoverStrategy`:
+  determinista, sin entrenamiento, con periodos por defecto 9 y 21. Se
+  hallaron tests unitarios; no se ha identificado evidencia estadística.
+- `TradingEngine` envía las señales, incluido el stop-loss, directamente
+  a `OMS.submit()`.
+- Existen el protocolo `RiskGate` y los esquemas y tópicos de señales
+  aprobadas y rechazadas, pero la búsqueda no halló una implementación de
+  `RiskGateConsumer`. No se puede asumir que ese flujo filtre órdenes.
 
 ## Alternativas evaluadas
 
-1. Confiar en las pruebas y backtests actuales: no define cuándo se
-   pierde la confianza.
-2. Incluir la gobernanza en RiskManager: mezcla confianza en el modelo
-   con límites financieros.
-3. Incluirla en trading: acopla la evaluación al consumidor de señales.
-4. Capacidad separada, accedida por puertos. Es la elegida; su ubicación
-   se decide tras la auditoría.
+1. **Confiar en las pruebas existentes.** Descartada: cubren la
+   implementación, no la utilidad ni la degradación.
+2. **Integrarla en `RiskManager`.** Descartada: mezcla la confianza en
+   una señal con los límites financieros.
+3. **Programar la política dentro de `trading.application`.** Descartada:
+   la acopla al flujo de órdenes y dificulta probarla aislada.
+4. **Capacidad independiente, consultada mediante un puerto.** Elegida.
+   El punto de aplicación consulta la decisión; la política y la
+   evidencia viven fuera.
 
 ## Decisión
 
-La confianza es condicional y revocable. Aplica a todo modelo o
-estrategia cuya señal pueda originar órdenes.
+La confianza en un componente que produce señales es condicional,
+revocable y basada en evidencia evaluada de forma independiente del
+propio componente.
 
-### Definiciones
+### Alcance y taxonomía
 
-Modelo: estima o predice. Estrategia: reglas que producen decisiones,
-usen o no modelos. Señal: su resultado. Configuración y dataset se
-versionan aparte.
+- **Modelo:** estima, predice, clasifica o calcula.
+- **Estrategia:** reglas que generan decisiones, con o sin modelos.
+- **Configuración:** parámetros de una versión concreta.
+- **Dataset:** datos de entrenamiento, calibración o evaluación.
+- **Señal:** salida de una estrategia o modelo.
 
-### Evidencia
+Se gobierna todo lo que origine señales capaces de abrir exposición. Las
+estrategias de pipeline de datos quedan fuera; la calidad de sus datos se
+usa como entrada del monitoreo.
 
-- Verificación: invariantes, casos límite, datos inválidos, estabilidad
-  numérica y reproducibilidad.
-- Validación: separación temporal, sin look-ahead ni fuga de datos,
-  benchmarks, costes, sensibilidad y regímenes.
-- Monitoreo: calidad de datos, entradas y salidas, rendimiento y
-  contexto de mercado.
+### Criticidad
 
-Los criterios y umbrales se fijan por modelo antes de evaluar. La
-exigencia crece con su criticidad (impacto y exposición que controla).
+Se clasifica según impacto de un error, exposición que puede influir,
+dependencia de datos, complejidad, detectabilidad y autonomía. Determina
+la profundidad de las pruebas y la frecuencia de revalidación. Los
+umbrales se fijan antes de evaluar los resultados.
+
+### Responsabilidades
+
+- **Verificación:** invariantes, datos vacíos, extremos o corruptos,
+  estabilidad numérica, reproducibilidad y contraste con soluciones
+  independientes.
+- **Validación:** separación temporal, control de look-ahead, fugas y
+  sesgo de supervivencia, costes, slippage y financiación, sensibilidad,
+  benchmarks predefinidos, regímenes e incertidumbre.
+- **Monitoreo:** calidad de datos, comportamiento del componente,
+  rendimiento esperado frente a realizado y contexto de mercado.
+
+Las reglas deterministas también se verifican y validan.
 
 ### Expediente
 
-Debe permitir reconstruir qué versión produjo cada señal: código,
-configuración, datos, entorno, resultados, alcance, limitaciones,
-aprobador y caducidad.
+Identificador y versión inmutable; hash de código y configuración;
+versiones de datasets, features y preprocesamiento; dependencias y
+semillas; periodos, benchmarks y resultados; regímenes cubiertos;
+limitaciones y restricciones; responsable y evaluador; fecha de
+aprobación, vencimiento, condiciones de revalidación e historial.
 
 ### Estados y transiciones
 
-- pending: sin evidencia suficiente.
-- verified: implementación comprobada, sin validación de uso.
-- validated: aprobado para su alcance declarado.
-- validated_with_restrictions: aprobado con condiciones automatizables.
-- degraded: deterioro que requiere intervención.
-- suspended: uso prohibido.
+| Estado | Significado |
+|---|---|
+| `pending` | Sin evidencia suficiente |
+| `verified` | Implementación comprobada, sin validar el uso |
+| `validated` | Aprobado para su alcance declarado |
+| `validated_with_restrictions` | Aprobado con condiciones automatizables |
+| `degraded` | Deterioro que requiere intervención |
+| `suspended` | Uso prohibido |
 
-Aprobar y rehabilitar requiere decisión humana. Degradar o suspender
-puede ser automático. Un cambio material o la caducidad devuelven el
-modelo a pending. Salir de degraded o suspended exige nueva evidencia.
-Cada transición queda registrada con motivo, autor y fecha. El estado
-tiene una única fuente de verdad.
+- `pending` pasa a `verified` al superar la verificación.
+- Solo una persona puede aprobar desde `verified`.
+- Degradar o suspender puede ser automático.
+- Desde `degraded` o `suspended` se sale solo con nueva evidencia y
+  decisión humana.
+- Un cambio material o la caducidad devuelven a `pending`, pero nunca
+  levantan una suspensión.
+- Cada transición registra motivo, autor y fecha. El estado tiene una
+  única fuente de verdad.
 
 ### Política de órdenes
 
-- Solo validated y validated_with_restrictions (con sus condiciones
-  cumplidas) pueden abrir o aumentar exposición.
-- Se evalúa la exposición resultante, no el lado de la orden, contando
-  posiciones y órdenes abiertas.
+- Solo `validated` y `validated_with_restrictions`, con sus condiciones
+  cumplidas, pueden abrir o aumentar exposición.
+- Se evalúa la exposición resultante, contando posiciones y órdenes
+  abiertas, no el lado de la orden.
 - En una inversión de posición, la parte que abre requiere autorización.
-- Reducir o cerrar siempre está permitido.
-- Sin expediente consultable o vigente no se abre exposición.
-- Cada decisión registra resultado, motivo, modelo, versión y estado.
-- RiskManager conserva los límites financieros.
+- Reducir o cerrar siempre está permitido por esta política, incluido el
+  stop-loss.
+- Si el estado o el expediente no se pueden consultar, o la validación
+  caducó, no se abre exposición.
+- Cada decisión registra resultado, motivo, componente, versión y estado.
+- `RiskManager` conserva los límites financieros.
+
+### Límites arquitectónicos
+
+La política no vive en `RiskManager`, `PortfolioService` ni
+`trading.application`. El punto de aplicación debe cubrir todos los
+caminos que envían órdenes; `OMS.submit()` es el candidato actual. La
+ubicación de la capacidad y el contrato del puerto se deciden en un ADR
+posterior, tras completar la auditoría.
 
 ## Justificación técnica
 
-Separar evidencia, autorización y riesgo permite probar cada parte y
-evita que un modelo se declare confiable por sus propios resultados.
+Separar evidencia, autorización y riesgo financiero permite probar cada
+parte y evita que un componente se declare confiable por sus propios
+resultados. Aplicar la decisión en el envío de órdenes evita depender de
+un flujo cuyo funcionamiento no está comprobado.
 
 ## Consecuencias
 
-- Señales trazables y degradación detectable.
-- Más trabajo por modelo; la evidencia debe ser ejecutable.
-- Pendiente: ubicación, puertos, umbrales y formato del expediente.
+- A favor: señales trazables y degradación detectable.
+- En contra: más trabajo por componente y riesgo de burocracia si la
+  evidencia no es ejecutable.
+- Pendiente: ubicación, puerto, formato del expediente, umbrales y
+  criterio de materialidad.
 
 Implementación, en orden:
 
-0. Inventario.
-1. Verificación.
-2. Validación.
-3. Registro, estados y política.
+0. Completar el inventario de componentes, datos, consumidores, caminos
+   de órdenes y evidencia.
+1. Verificación y reproducibilidad.
+2. Validación independiente.
+3. Expedientes, estados y política.
 4. Monitoreo en sombra, sin bloquear.
-5. Bloqueo en paper, con pruebas de recuperación; después en live.
+5. Bloqueo en paper con pruebas de recuperación; después, en live.
+
+El bloqueo no se activa antes de completar las fases 0 a 4.
 
 ## Referencias
 
 - Computations in Finance, "When Should You Trust a Model?" (Ep. 5).
-- SR 26-2 (2026), sustituye a SR 11-7. Referencia conceptual.
-- NIST AI RMF 1.0 (existe un borrador 2.0 de diciembre de 2026).
+- SR 26-2 (17 de abril de 2026), sustituye a SR 11-7 y SR 21-8.
+  Referencia conceptual dirigida a banca; no obliga a OCM.
+- NIST AI RMF 1.0. El borrador SI RMF 2.0 (NIST SP 2400-101 ipd,
+  9 de diciembre de 2026) aún no es definitivo.
+- ADR-0031, ADR-0033 y ADR-0048, a revisar para reutilizar políticas,
+  evidencia y controles existentes.
