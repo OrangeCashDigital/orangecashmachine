@@ -40,6 +40,7 @@ import os
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
 import polars as pl
@@ -49,6 +50,7 @@ from fastapi.responses import JSONResponse
 
 from market_data.adapters.outbound.exchange.ccxt_credentials import build_ccxt_credentials
 from ocm.config import env_vars
+from ocm.config.loader.env_resolver import bootstrap_dotenv
 from ocm.observability import bind_pipeline, bootstrap_logging, configure_logging
 from ocm.runtime import guard_context
 from ocm.runtime.context import RuntimeContext
@@ -84,11 +86,25 @@ _log = bind_pipeline("market_data.main")
 # Configuración del servicio — leída de env vars con defaults sensatos
 # ---------------------------------------------------------------------------
 
-_HOST: str = os.getenv(env_vars.MARKET_DATA_HOST, "0.0.0.0")  # nosec B104 — bind a todas las interfaces intencional en contenedor Docker
-_PORT: int = int(os.getenv(env_vars.MARKET_DATA_PORT, "8001"))
-_INGESTION_INTERVAL_S: float = float(os.getenv(env_vars.INGESTION_INTERVAL_S, "300"))  # 5 min entre runs
 _SERVICE_NAME: str = "market-data-service"
 _VERSION: str = "1.0.0"
+
+
+@dataclass(frozen=True)
+class ServiceSettings:
+    """Ajustes del proceso. Se leen al arrancar (tras cargar .env), no al importar."""
+
+    host: str
+    port: int
+    ingestion_interval_s: float
+
+    @classmethod
+    def from_env(cls) -> "ServiceSettings":
+        return cls(
+            host=os.getenv(env_vars.MARKET_DATA_HOST, "0.0.0.0"),  # nosec B104 — intencional en contenedor
+            port=int(os.getenv(env_vars.MARKET_DATA_PORT, "8001")),
+            ingestion_interval_s=float(os.getenv(env_vars.INGESTION_INTERVAL_S, "300")),
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -127,7 +143,7 @@ async def _ingestion_loop(ctx: RuntimeContext, guard: ExecutionGuard) -> None:
     Diseño
     ------
     - Cada iteración lanza el flow completo (backfill + incremental + repair).
-    - Espera _INGESTION_INTERVAL_S entre runs.
+    - Espera INGESTION_INTERVAL_S entre runs.
     - guard.should_stop() se verifica antes de cada run y en cada sleep.
     - CancelledError re-lanzado — permite shutdown limpio vía lifespan.
 
@@ -137,7 +153,8 @@ async def _ingestion_loop(ctx: RuntimeContext, guard: ExecutionGuard) -> None:
     - guard.record_error() activa kill switch si hay errores consecutivos.
     """
     log = _log.bind(component="ingestion_loop")
-    log.info("ingestion_loop_started", interval_s=_INGESTION_INTERVAL_S)
+    interval_s = ServiceSettings.from_env().ingestion_interval_s
+    log.info("ingestion_loop_started", interval_s=interval_s)
 
     # Imports lazy — application layer depende de infra, no al revés (DIP)
     from market_data.application.use_cases.pipeline_orchestrator import (
@@ -214,7 +231,7 @@ async def _ingestion_loop(ctx: RuntimeContext, guard: ExecutionGuard) -> None:
 
         # Sleep interruptible — cancela inmediatamente en shutdown
         try:
-            await asyncio.sleep(_INGESTION_INTERVAL_S)
+            await asyncio.sleep(interval_s)
         except asyncio.CancelledError:
             raise
 
@@ -413,7 +430,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         service=_SERVICE_NAME,
         env=ctx.environment,
         run_id=ctx.run_id,
-        port=_PORT,
+        port=ServiceSettings.from_env().port,
     )
 
     try:
@@ -625,10 +642,12 @@ async def get_ohlcv(
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
+    bootstrap_dotenv()
+    settings = ServiceSettings.from_env()
     uvicorn.run(
         "market_data.main:app",
-        host=_HOST,
-        port=_PORT,
+        host=settings.host,
+        port=settings.port,
         log_level="info",
         # reload=False en producción — reload no es compatible con background tasks
         reload=False,
