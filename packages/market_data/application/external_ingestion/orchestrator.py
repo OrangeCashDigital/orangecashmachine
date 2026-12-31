@@ -128,6 +128,14 @@ class ExternalIngestionOrchestrator:
             self._source_instances[source_id] = self._get_source(source_id)
         return self._source_instances[source_id]
 
+    def _record_checkpoint(self, source_id: str, events: list[ExternalMetricEvent]) -> None:
+        """Avanza el checkpoint al mayor timestamp publicado de forma monótona."""
+        for event in events:
+            self._last_processed[source_id] = max(
+                self._last_processed.get(source_id, 0),
+                event.timestamp_ms,
+            )
+
     async def run(self) -> None:
         """Inicia los polling loops de las fuentes y bloquea hasta shutdown."""
         self._install_signal_handlers()
@@ -163,11 +171,7 @@ class ExternalIngestionOrchestrator:
             self._metrics.cycles_total_inc(cfg.source_id, cfg.metric)
             try:
                 events = await self._run_cycle(cfg, self._source_for(cfg.source_id))
-                for event in events:
-                    self._last_processed[cfg.source_id] = max(
-                        self._last_processed.get(cfg.source_id, 0),
-                        event.timestamp_ms,
-                    )
+                self._record_checkpoint(cfg.source_id, events)
                 log.info(
                     "cycle_complete events={} checkpoint_ms={}",
                     len(events),
@@ -227,7 +231,12 @@ class ExternalIngestionOrchestrator:
             await self._sleep_until_stop(cfg.next_backoff_s(attempt))
             try:
                 events = await self._run_cycle(cfg, self._source_for(cfg.source_id))
-                log.bind(attempt=attempt).info("retry_success events={}", len(events))
+                self._record_checkpoint(cfg.source_id, events)
+                log.bind(attempt=attempt).info(
+                    "retry_success events={} checkpoint_ms={}",
+                    len(events),
+                    self._last_processed.get(cfg.source_id),
+                )
                 return
             except asyncio.CancelledError:
                 raise
