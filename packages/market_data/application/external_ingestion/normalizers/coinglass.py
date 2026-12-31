@@ -24,7 +24,9 @@ mensaje explícito — nunca produce eventos corruptos silenciosamente.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from market_data.application.external_ingestion.normalizers.generic import (
@@ -42,6 +44,59 @@ def _canonical_symbol(raw: str) -> str:
     if len(parts) >= 2:
         return f"{parts[0]}/{parts[1]}"
     return raw
+
+
+def _validated_rows(
+    rows: Sequence[Mapping[str, object]],
+    symbols: Sequence[str] | None,
+) -> list[Mapping[str, object]]:
+    """Valida cada row antes de filtrar: símbolo presente y no vacío."""
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise TypeError(f"normalize_coinglass: cada row debe ser un Mapping (recibido {type(row).__name__})")
+        if "symbol" not in row:
+            raise KeyError("symbol")
+        raw_symbol = row["symbol"]
+        if not isinstance(raw_symbol, str) or not raw_symbol.strip():
+            raise ValueError(f"normalize_coinglass: symbol inválido ({raw_symbol!r})")
+    if not symbols:
+        return list(rows)
+    wanted = {_canonical_symbol(s) for s in symbols}
+    return [r for r in rows if _canonical_symbol(str(r["symbol"])) in wanted]
+
+
+def _validate_numeric_text(value: str, field: str) -> None:
+    """Valida que un valor textual sea un número finito."""
+    text = value.strip()
+    if not text:
+        raise ValueError(f"normalize_coinglass: {field} vacío")
+    try:
+        parsed = Decimal(text)
+    except InvalidOperation as err:
+        raise ValueError(f"normalize_coinglass: {field} no numérico ({value!r})") from err
+    if not parsed.is_finite():
+        raise ValueError(f"normalize_coinglass: {field} no finito ({value!r})")
+
+
+def _require_metric_value(row: Mapping[str, object], field: str) -> object:
+    """Fail-fast: el valor de la métrica debe existir y ser numérico finito."""
+    if field not in row:
+        raise KeyError(field)
+    value = row[field]
+    if value is None or isinstance(value, bool):
+        raise TypeError(f"normalize_coinglass: {field} tipo inválido ({value!r})")
+    if isinstance(value, (int, float)):
+        if not math.isfinite(value):
+            raise ValueError(f"normalize_coinglass: {field} no finito ({value!r})")
+        return value
+    if isinstance(value, Decimal):
+        if not value.is_finite():
+            raise ValueError(f"normalize_coinglass: {field} no finito ({value!r})")
+        return value
+    if isinstance(value, str):
+        _validate_numeric_text(value, field)
+        return value
+    raise TypeError(f"normalize_coinglass: {field} tipo no soportado ({type(value).__name__})")
 
 
 def normalize_coinglass(
@@ -63,21 +118,11 @@ def normalize_coinglass(
     raise ValueError(f"normalize_coinglass: métrica '{metric}' no soportada. Soportadas: funding_rate, open_interest.")
 
 
-def _filter_symbols(
-    rows: Sequence[Mapping[str, object]],
-    symbols: Sequence[str] | None,
-) -> list[Mapping[str, object]]:
-    if not symbols:
-        return list(rows)
-    wanted = {_canonical_symbol(s) for s in symbols}
-    return [r for r in rows if _canonical_symbol(str(r["symbol"])) in wanted]
-
-
 def _normalize_funding(
     payload: Sequence[Mapping[str, object]],
     symbols: Sequence[str] | None,
 ) -> list[ExternalMetricEvent]:
-    rows = _filter_symbols(payload, symbols)
+    rows = _validated_rows(payload, symbols)
 
     def _ts(row: Mapping[str, object]) -> int:
         value = row.get("updateTime")
@@ -87,7 +132,7 @@ def _normalize_funding(
 
     events: list[ExternalMetricEvent] = []
     for row in rows:
-        rate: Any = row["fundingRate"]
+        rate: Any = _require_metric_value(row, "fundingRate")
         events.append(
             build_external_event(
                 source_id="coinglass",
@@ -104,18 +149,19 @@ def _normalize_open_interest(
     payload: Sequence[Mapping[str, object]],
     symbols: Sequence[str] | None,
 ) -> list[ExternalMetricEvent]:
-    rows = _filter_symbols(payload, symbols)
+    rows = _validated_rows(payload, symbols)
     events: list[ExternalMetricEvent] = []
     for row in rows:
         ts = row.get("updateTime")
         if ts is None:
             ts = row["createdTime"]
+        value: Any = _require_metric_value(row, "openInterest")
         events.append(
             build_external_event(
                 source_id="coinglass",
                 metric="open_interest",
                 timestamp_ms=coerce_timestamp_ms(ts),
-                value=row["openInterest"],
+                value=value,
                 symbol=_canonical_symbol(str(row["symbol"])),
             )
         )
