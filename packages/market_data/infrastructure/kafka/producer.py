@@ -31,6 +31,8 @@ from ocm.config.env_vars import (
     KAFKA_MAX_BATCH_SIZE,
     KAFKA_REQUEST_TIMEOUT_MS,
 )
+from shared.kafka._base import KafkaAdapterBase
+from shared.kafka.headers import HeadersLike, normalize_headers
 
 
 def _request_timeout() -> int:
@@ -38,7 +40,7 @@ def _request_timeout() -> int:
     return int(os.environ.get(KAFKA_REQUEST_TIMEOUT_MS, "30000"))
 
 
-class KafkaProducerAdapter:
+class KafkaProducerAdapter(KafkaAdapterBase):
     """
     Adaptador concreto de KafkaProducerPort usando aiokafka.
 
@@ -178,7 +180,7 @@ class KafkaProducerAdapter:
         topic: str,
         value: bytes,
         key: Optional[bytes] = None,
-        headers: Optional[dict[str, str]] = None,
+        headers: Optional[HeadersLike] = None,
     ) -> bool:
         """
         Publica un mensaje a Kafka.
@@ -199,13 +201,20 @@ class KafkaProducerAdapter:
             KafkaTimeoutError,
         )
 
+        from ocm.observability.tracing import request_id
+
         if not self._started or self._producer is None:
             self._log.warning("send_async_skipped — producer not started", topic=topic)
             return False
         try:
-            kafka_headers = (
-                [(k, v.encode() if isinstance(v, str) else v) for k, v in headers.items()] if headers else []
-            )
+            # F4-2: Inyectar request_id del contexto si no se provee explícitamente.
+            final_headers = headers.copy() if headers else {}
+            if "request_id" not in final_headers:
+                final_headers["request_id"] = request_id()
+
+            standard_headers = self._build_headers(cluster_id=os.environ.get("KAFKA_CLUSTER_ID", "production"))
+            custom_headers = normalize_headers(final_headers)
+            kafka_headers = standard_headers + custom_headers
             await self._producer.send_and_wait(
                 topic,
                 value=value,
@@ -257,7 +266,7 @@ class KafkaProducerAdapter:
         topic: str,
         value: bytes,
         key: Optional[bytes] = None,
-        headers: Optional[dict[str, str]] = None,
+        headers: Optional[HeadersLike] = None,
     ) -> None:
         """
         Método canónico de KafkaProducerPort.
@@ -279,7 +288,7 @@ class KafkaProducerAdapter:
         topic: str,
         value: bytes,
         key: Optional[bytes] = None,
-        headers: Optional[dict[str, str]] = None,
+        headers: Optional[HeadersLike] = None,
     ) -> Any:
         """
         Fire-and-forget send. Retorna el Future de aiokafka; el caller
@@ -292,7 +301,7 @@ class KafkaProducerAdapter:
         """
         if not self._started or self._producer is None:
             raise RuntimeError("KafkaProducerAdapter.send() called before start()")
-        kafka_headers = [(k, v.encode() if isinstance(v, str) else v) for k, v in headers.items()] if headers else []
+        kafka_headers = normalize_headers(headers)
         return await self._producer.send(topic, value=value, key=key, headers=kafka_headers)
 
     async def stop(self) -> None:

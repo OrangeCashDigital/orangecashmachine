@@ -52,6 +52,10 @@ class _FakeProducer:
         self._flushed = 0
         self._stopped = 0
         self._flush_raises: BaseException | None = None
+        self._sent: list[tuple[tuple, dict]] = []
+
+    async def send(self, *args, **kwargs):
+        self._sent.append((args, kwargs))
 
     async def start(self) -> None:
         pass
@@ -221,3 +225,19 @@ class TestSendErrorClassification:
 
         assert result is False
         assert captured["reason"] == expected_reason
+
+
+class TestSendHeaders:
+    async def test_send_normalizes_sequence_headers(self, adapter):
+        await adapter.send(
+            topic="t",
+            value=b"x",
+            key=b"k",
+            headers=[("x-ocm-dataset", b"orderbook")],
+        )
+
+        args, kwargs = adapter._producer._sent[0]
+        assert args == ("t",)
+        assert kwargs["value"] == b"x"
+        assert kwargs["key"] == b"k"
+        assert kwargs["headers"] == [("x-ocm-dataset", b"orderbook")]

@@ -3386,6 +3386,26 @@ hallazgos:
   descripcion: 'Inicializar client en cada intento, limpiar solo clientes existentes, conservar el error original y añadir tests de reintentos.'
   cadena:
     origen: '#380'
+- id: B-69
+  hallazgo_informe: 'Issue #387: KafkaGapPublisher.start() retorna antes de validar tópico y broker con producer inyectado'
+  fase: F2
+  prioridad: ALTA
+  estado: EN_CURSO
+  estado_auditoria: CONFIRMADO
+  evidencia: 'packages/market_data/adapters/outbound/kafka_gap_publisher.py:135-145: early return de producer inyectado omite validación de tópico .test y cluster_id.'
+  descripcion: 'Aplicar validación de tópico y broker antes de adoptar el producer inyectado; añadir tests negativo y positivo.'
+  cadena:
+    origen: '#387'
+- id: B-70
+  hallazgo_informe: 'Issue #386: KafkaGapPublisher envía headers como lista de pares y KafkaProducerAdapter.send() espera dict (.items())'
+  fase: F2
+  prioridad: ALTA
+  estado: EN_CURSO
+  estado_auditoria: CONFIRMADO
+  evidencia: 'packages/market_data/adapters/outbound/kafka_gap_publisher.py:236 envía list[tuple]; producer.py:295 llamaba headers.items() y fallaba con AttributeError.'
+  descripcion: 'Normalizar headers (Mapping o secuencia de pares) en shared/kafka/headers.py y usarlo en adapter y gap publisher; test publisher→adapter.'
+  cadena:
+    origen: '#386'
 - id: F-OCM-14
   hallazgo_informe: F-OCM-14
   fase: F2

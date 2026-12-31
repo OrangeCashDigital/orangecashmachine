@@ -68,6 +68,8 @@ from market_data.domain.events.gap_events import (
 )
 from market_data.ports.outbound.gap_event_publisher import GapEvent
 from market_data.ports.outbound.gap_publisher_metrics import GapPublisherMetricsPort, NullGapPublisherMetrics
+from shared.kafka._base import KafkaAdapterBase
+from shared.kafka.headers import normalize_headers
 
 _DEFAULT_TOPIC = "market.gaps"
 
@@ -81,7 +83,7 @@ _EVENT_TYPE_NAMES: dict[type, str] = {
 }
 
 
-class KafkaGapPublisher:
+class KafkaGapPublisher(KafkaAdapterBase):
     """
     Sink Kafka para eventos del control plane de gaps.
 
@@ -128,20 +130,10 @@ class KafkaGapPublisher:
         de test no es segura, lanza inmediatamente.
 
         AUD-12: si el composition root inyectó un producer compartido,
-        lo adoptamos y NO hacemos validación de broker ni creación propia
-        (el runtime dueño ya lo hizo cuando arrancó su producer).
+        lo adoptamos después de validar tópico y broker — el aislamiento
+        no depende de que el producer haya sido creado por este adapter.
         """
-        # AUD-12: early-return ANTES de tocar bootstrap_servers/admin.
-        if self._injected_producer is not None:
-            self._producer = self._injected_producer
-            logger.info(
-                "[kafka-gap-publisher] started (shared producer) | topic={} headers={}",
-                self._topic,
-                self._headers,
-            )
-            return
-
-        # 1. Validación de tópico (fail-closed)
+        # 1. Validación de tópico (fail-closed) — aplica también al inyectado.
         if self._is_test_env and not self._topic.endswith(".test"):
             raise ValueError(
                 f"[kafka-gap-publisher] Configuración de test insegura: "
@@ -175,7 +167,17 @@ class KafkaGapPublisher:
         finally:
             await admin.close()
 
-        # 3. Inicialización del productor real
+        # 3. Adoptar producer compartido solo tras pasar el aislamiento.
+        if self._injected_producer is not None:
+            self._producer = self._injected_producer
+            logger.info(
+                "[kafka-gap-publisher] started (shared producer) | topic={} headers={}",
+                self._topic,
+                self._headers,
+            )
+            return
+
+        # 4. Inicialización del productor real
         self._producer = AIOKafkaProducer(
             bootstrap_servers=self._bootstrap_servers,
             value_serializer=None,
@@ -225,9 +227,9 @@ class KafkaGapPublisher:
             payload = self._serialize(event)
             key = self._routing_key(event)
 
-            # Combinar headers del constructor con los de este mensaje
-            # (en esta fase solo usamos los del constructor)
-            kafka_headers = [(k, v.encode("utf-8") if isinstance(v, str) else v) for k, v in self._headers.items()]
+            standard_headers = self._build_headers(cluster_id=self._broker_identity)
+            custom_headers = normalize_headers(self._headers)
+            kafka_headers = standard_headers + custom_headers
 
             await self._producer.send(
                 self._topic,
