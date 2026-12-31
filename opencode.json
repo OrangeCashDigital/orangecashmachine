@@ -116,7 +116,8 @@
             "*/.config/gh/*": "deny"
         },
         "skill": {
-            "ocm-context-bootstrap": "allow"
+            "ocm-context-bootstrap": "allow",
+            "ocm-execution": "allow"
         },
         "edit": {
             "**": "ask",
