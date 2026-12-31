@@ -82,6 +82,7 @@ versiones de datasets, features y preprocesamiento; dependencias y
 semillas; periodos, benchmarks y resultados; regímenes cubiertos;
 limitaciones y restricciones; responsable y evaluador; fecha de
 aprobación, vencimiento, condiciones de revalidación e historial.
+De cada evidencia: agente, modelo, sesión y hashes de entrada y salida.
 
 ### Estados y transiciones
 
@@ -106,8 +107,9 @@ aprobación, vencimiento, condiciones de revalidación e historial.
 
 ### Política de órdenes
 
-- Solo `validated` y `validated_with_restrictions`, con sus condiciones
-  cumplidas, pueden abrir o aumentar exposición.
+- En live, solo `validated` y `validated_with_restrictions`, con sus
+  condiciones cumplidas, pueden abrir o aumentar exposición.
+- En paper también puede hacerlo `verified`, para generar evidencia.
 - Se evalúa la exposición resultante, contando posiciones y órdenes
   abiertas, no el lado de la orden.
 - En una inversión de posición, la parte que abre requiere autorización.
@@ -117,6 +119,39 @@ aprobación, vencimiento, condiciones de revalidación e historial.
   caducó, no se abre exposición.
 - Cada decisión registra resultado, motivo, componente, versión y estado.
 - `RiskManager` conserva los límites financieros.
+
+### Cambios materiales y vigencia
+
+- Es material todo cambio de código, parámetros, símbolo, timeframe,
+  fuente de datos o preprocesamiento.
+- La validación vence a los 90 días como máximo.
+- Suspender o caducar no cierra posiciones automáticamente: impide
+  aumentarlas y genera una alerta para revisión humana.
+
+### Evaluación con agentes y aprobación humana
+
+- Los agentes pueden implementar, verificar, validar y proponer estados.
+  Ningún agente aprueba, rehabilita ni activa el bloqueo.
+- Quien verifica o valida usa una sesión distinta a la del autor y parte
+  solo de artefactos persistidos, sin su conversación.
+- La evidencia debe ser ejecutable y reproducible en CI; el juicio de un
+  agente no la sustituye.
+- Sesiones separadas reducen el sesgo, pero no equivalen a un revisor
+  independiente: pueden compartir errores.
+- La aprobación humana se registra por un medio al que los agentes no
+  tengan acceso de escritura.
+- Si el aprobador también es el autor, espera 7 días y se registra como
+  autoaprobación.
+
+### Relación con otros controles
+
+- La gobernanza no depende de `RiskGate` ni exige implementarlo.
+- Se suma a `RiskManager` y a la frescura de datos; abrir exposición
+  requiere que todos lo permitan.
+- Las señales de rebalanceo quedan sujetas a esta política si llegan a
+  convertirse en órdenes.
+- Un fallo de consulta se registra, cuenta en una métrica y alerta, y se
+  distingue de un rechazo por política.
 
 ### Límites arquitectónicos
 
@@ -145,7 +180,8 @@ Implementación, en orden:
 
 0. Completar el inventario de componentes, datos, consumidores, caminos
    de órdenes y evidencia.
-1. Verificación y reproducibilidad.
+1. Verificación y reproducibilidad, empezando por
+   `EMACrossoverStrategy` para probar el formato del expediente.
 2. Validación independiente.
 3. Expedientes, estados y política.
 4. Monitoreo en sombra, sin bloquear.
@@ -162,3 +198,5 @@ El bloqueo no se activa antes de completar las fases 0 a 4.
   9 de diciembre de 2026) aún no es definitivo.
 - ADR-0031, ADR-0033 y ADR-0048, a revisar para reutilizar políticas,
   evidencia y controles existentes.
+- `config/execution_registry.yaml`, ADR-0025 y ADR-0059, a revisar en la
+  fase 0.
