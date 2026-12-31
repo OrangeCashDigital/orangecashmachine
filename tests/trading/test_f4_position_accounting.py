@@ -44,6 +44,8 @@ from trading.ports.outbound.transport import ExchangeOrderStatus as TStatus
 from trading.ports.outbound.transport import OrderResult, OrderState
 from trading.risk.manager import RiskManager
 
+from tests.trading._fakes import FakeBalancePort
+
 _NOW = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 
@@ -91,7 +93,7 @@ def _chain(executor) -> tuple[OMS, PortfolioService, RiskManager]:
     store = InMemoryPositionStore()
     portfolio = PortfolioService(capital_usd=10_000.0, store=store, exchange="bybit")
     tracker = TradeTracker(exchange="bybit")
-    risk = RiskManager(config=RiskConfig())
+    risk = RiskManager(config=RiskConfig(), balance_port=FakeBalancePort())
     oms = OMS(
         risk_manager=risk,
         executor=executor,

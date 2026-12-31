@@ -40,12 +40,18 @@ Principios: DIP . SRP . DRY . SSOT . SafeOps (fail-fast en live, fail-soft en pa
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Optional
 
 from loguru import logger
 
-from shared.contracts.boundaries import ExecutionGuardPort, FeatureSource, FreshnessPort
+from shared.contracts.boundaries import (
+    BalanceSnapshot,
+    ExecutionGuardPort,
+    FeatureSource,
+    FreshnessPort,
+)
 from shared.contracts.stream_identity import (
     StreamIdentityCatalog,
     StreamProvider,
@@ -76,6 +82,28 @@ if TYPE_CHECKING:
     from trading.application.oms import OMS
     from trading.engine import TradingEngine
     from trading.ports.inbound.freshness_consumer import FreshnessConsumerPort
+
+
+# ---------------------------------------------------------------------------
+# BalancePort implementation (static)
+# ---------------------------------------------------------------------------
+
+
+class _StaticBalancePort:
+    def __init__(self, capital: float):
+        self._capital = capital
+
+    def get_balance(self, currency: str = "USDT") -> BalanceSnapshot:
+        return BalanceSnapshot(
+            currency=currency,
+            total=self._capital,
+            available_operational=self._capital,
+            locked=0.0,
+            unrealised_pnl=0.0,
+            read_at_ms=int(time.time() * 1000),
+            source="static",
+        )
+
 
 __all__ = ["TradingCompositionRoot", "TradingRuntime"]
 
@@ -471,7 +499,7 @@ class TradingCompositionRoot:
         strategy = StrategyRegistry.get(self._trading.strategy_name)(**self._trading.strategy_cfg)
         risk_manager = RiskManager(
             config=risk_config,
-            capital_usd=self._trading.capital_usd,
+            balance_port=_StaticBalancePort(self._trading.capital_usd),
         )
         if exchange_config is not None:
             transport: OrderTransport = _BybitTransport(exchange_config)
@@ -566,7 +594,7 @@ class TradingCompositionRoot:
         strategy = StrategyRegistry.get(self._trading.strategy_name)(**self._trading.strategy_cfg)
         risk_manager = RiskManager(
             config=risk_config,
-            capital_usd=self._trading.capital_usd,
+            balance_port=_StaticBalancePort(self._trading.capital_usd),
         )
         executor = PaperExecutor(capital_usd=self._trading.capital_usd)
         oms = OMS(
