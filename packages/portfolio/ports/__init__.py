@@ -7,5 +7,6 @@ DIP: portfolio depende de abstracciones, no de implementaciones.
 """
 
 from portfolio.ports.position_store import PositionStore
+from portfolio.ports.position_view import PositionViewPort
 
-__all__ = ["PositionStore"]
+__all__ = ["PositionStore", "PositionViewPort"]

@@ -48,6 +48,7 @@ from shared.contracts.stream_identity import (
     StreamIdentityCatalog,
     UnknownStreamBindingError,
 )
+from tests.trading._fakes import FakeBalancePort
 
 _NOW = datetime(2024, 1, 1, tzinfo=timezone.utc)
 _STREAM_ID = "ws:bybit:BTC/USDT"
@@ -132,7 +133,7 @@ def _enforcement(port: _StubFreshnessPort, catalog: StreamIdentityCatalog | None
 
 def _oms(enforcement: FreshnessEnforcement | None, executor: _RecordingExecutor | None = None) -> OMS:
     return OMS(
-        risk_manager=RiskManager(config=RiskConfig()),
+        risk_manager=RiskManager(config=RiskConfig(), balance_port=FakeBalancePort()),
         executor=executor if executor is not None else _RecordingExecutor(),
         portfolio=_portfolio(),
         freshness_enforcement=enforcement,

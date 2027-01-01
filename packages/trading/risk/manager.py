@@ -53,6 +53,7 @@ Principios: SOLID · KISS · DRY · SafeOps
 
 from __future__ import annotations
 
+import math
 import threading
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -60,6 +61,8 @@ from typing import Any, Optional
 from loguru import logger
 
 from shared.contracts.boundaries import (
+    BalancePort,
+    BalanceSnapshot,
     SignalProtocol,
 )  # DIP — risk depende de abstraccion
 from trading.domain.risk.models import RiskConfig
@@ -106,16 +109,16 @@ class RiskManager:
     Parameters
     ----------
     config       : RiskConfig — límites de riesgo.
-    capital_usd  : float      — capital total disponible (para sizing).
+    balance_port : BalancePort — puerto para obtener el balance real del exchange (ADR-0030).
     """
 
     def __init__(
         self,
         config: Optional[RiskConfig] = None,
-        capital_usd: float = 10_000.0,
+        balance_port: Optional[BalancePort] = None,
     ) -> None:
         self._config = config or RiskConfig()
-        self._capital_usd = capital_usd
+        self._balance_port = balance_port
         self._lock = threading.Lock()
 
         # Estado mutable — SIEMPRE mutado bajo _lock
@@ -313,13 +316,21 @@ class RiskManager:
                 # lock (no reentrante): no llamarlas aquí dentro (deadlock).
                 exposure = sum(qty * avg for qty, avg in self._positions.values() if avg is not None and avg > 0)
                 unknown_price = sum(1 for _, avg in self._positions.values() if avg is None)
+                capital = 0.0
+                if self._balance_port is not None:
+                    try:
+                        balance = self._balance_port.get_balance(currency="USDT")
+                        if self._balance_is_valid(balance):
+                            capital = balance.available_operational
+                    except Exception as exc:
+                        self._log.error("balance_port error | error={}", exc)
                 return {
                     "halted": self._halted,
                     "halt_reason": self._halt_reason,
                     "open_positions": len(self._positions),
                     "daily_pnl_usd": round(self._daily_pnl_usd, 4),
                     "total_pnl_usd": round(self._total_pnl_usd, 4),
-                    "capital_usd": self._capital_usd,
+                    "capital_usd": capital,
                     # F2 — exposición económica real (cantidad ejecutada × avg)
                     "exposure_usd": round(exposure, 2),
                     "positions_unknown_price": unknown_price,
@@ -331,6 +342,19 @@ class RiskManager:
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _balance_is_valid(balance: BalanceSnapshot) -> bool:
+        """Rechaza snapshots no finitos o incoherentes (fail-closed)."""
+        values = (
+            balance.total,
+            balance.available_operational,
+            balance.locked,
+            balance.unrealised_pnl,
+        )
+        if not all(math.isfinite(value) for value in values):
+            return False
+        return balance.total >= 0 and balance.locked >= 0 and balance.locked <= balance.total
 
     def _validate_internal(self, signal: SignalProtocol) -> RiskDecision:
         cfg = self._config
@@ -358,8 +382,18 @@ class RiskManager:
         if halted:
             return RiskDecision(False, f"system_halted:{halt_r}")
 
-        # 1.5 — capital insuficiente
-        if self._capital_usd <= 0:
+        # 1.5 — capital insuficiente (balance real vía BalancePort, ADR-0030)
+        if self._balance_port is None:
+            return RiskDecision(False, "insufficient_capital")
+        try:
+            balance = self._balance_port.get_balance(currency="USDT")
+        except Exception as exc:
+            self._log.error("balance_port error | error={}", exc)
+            return RiskDecision(False, f"balance_port_error:{exc}")
+        if not self._balance_is_valid(balance):
+            return RiskDecision(False, "balance_invalid")
+        capital = balance.available_operational
+        if capital <= 0:
             return RiskDecision(False, "insufficient_capital")
 
         # 2 — señal accionable
@@ -384,18 +418,12 @@ class RiskManager:
         # 5 & 6 — drawdown: verificar Y haltear atómicamente bajo lock
         if cfg.drawdown.halt_on_breach:
             with self._lock:
-                if (
-                    self._capital_usd > 0
-                    and self._daily_pnl_usd / self._capital_usd <= -cfg.drawdown.max_daily_drawdown_pct
-                ):
-                    reason = f"daily_drawdown_breached:{self._daily_pnl_usd / self._capital_usd:.2%}"
+                if capital > 0 and self._daily_pnl_usd / capital <= -cfg.drawdown.max_daily_drawdown_pct:
+                    reason = f"daily_drawdown_breached:{self._daily_pnl_usd / capital:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
-                if (
-                    self._capital_usd > 0
-                    and self._total_pnl_usd / self._capital_usd <= -cfg.drawdown.max_total_drawdown_pct
-                ):
-                    reason = f"total_drawdown_breached:{self._total_pnl_usd / self._capital_usd:.2%}"
+                if capital > 0 and self._total_pnl_usd / capital <= -cfg.drawdown.max_total_drawdown_pct:
+                    reason = f"total_drawdown_breached:{self._total_pnl_usd / capital:.2%}"
                     self._halt_locked(reason)
                     return RiskDecision(False, reason)
 
@@ -409,14 +437,17 @@ class RiskManager:
         # de asignación de apertura; para SELL el executor usa order.quantity.
         size_pct = cfg.position.max_position_pct
         if not is_reduction:
-            order_usd = self._capital_usd * size_pct
+            order_usd = capital * size_pct
             if order_usd < cfg.order.min_order_usd:
                 return RiskDecision(
                     False,
                     f"order_too_small:{order_usd:.2f}<{cfg.order.min_order_usd}",
                 )
             if order_usd > cfg.order.max_order_usd:
-                size_pct = cfg.order.max_order_usd / self._capital_usd
+                return RiskDecision(
+                    False,
+                    f"max_order_usd_exceeded:{order_usd:.2f}>{cfg.order.max_order_usd}",
+                )
 
         return RiskDecision(approved=True, reason="ok", size_pct=size_pct)
 
@@ -446,7 +477,17 @@ class RiskManager:
         cfg = self._config
         if not cfg.drawdown.halt_on_breach:
             return
-        if self._capital_usd > 0 and self._daily_pnl_usd / self._capital_usd <= -cfg.drawdown.max_daily_drawdown_pct:
-            self._halt_locked(f"daily_drawdown:{self._daily_pnl_usd / self._capital_usd:.2%}")
-        if self._capital_usd > 0 and self._total_pnl_usd / self._capital_usd <= -cfg.drawdown.max_total_drawdown_pct:
-            self._halt_locked(f"total_drawdown:{self._total_pnl_usd / self._capital_usd:.2%}")
+        if self._balance_port is None:
+            return
+        try:
+            balance = self._balance_port.get_balance(currency="USDT")
+        except Exception as exc:
+            self._log.error("balance_port error | error={}", exc)
+            return
+        if not self._balance_is_valid(balance):
+            return
+        capital = balance.available_operational
+        if capital > 0 and self._daily_pnl_usd / capital <= -cfg.drawdown.max_daily_drawdown_pct:
+            self._halt_locked(f"daily_drawdown:{self._daily_pnl_usd / capital:.2%}")
+        if capital > 0 and self._total_pnl_usd / capital <= -cfg.drawdown.max_total_drawdown_pct:
+            self._halt_locked(f"total_drawdown:{self._total_pnl_usd / capital:.2%}")

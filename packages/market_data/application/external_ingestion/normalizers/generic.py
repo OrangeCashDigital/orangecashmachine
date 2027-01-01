@@ -18,6 +18,7 @@ es responsable de convertirlos a Unix epoch ms UTC.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from market_data.domain.events.external_events import ExternalMetricEvent
@@ -56,10 +57,15 @@ def coerce_timestamp_ms(value: Any) -> int:
     if isinstance(value, bool):
         raise TypeError(f"coerce_timestamp_ms: bool no es timestamp ({value!r})")
     if isinstance(value, (int, float)):
+        if isinstance(value, float):
+            if not math.isfinite(value):
+                raise TypeError(f"coerce_timestamp_ms: float no finito ({value!r})")
+            if not value.is_integer():
+                raise TypeError(f"coerce_timestamp_ms: float con decimales ({value!r})")
         return int(value)
     if isinstance(value, str):
         try:
-            return int(value)
+            return int(value.strip())
         except ValueError as err:
             raise TypeError(f"coerce_timestamp_ms: str no numérico ({value!r})") from err
     raise TypeError(f"coerce_timestamp_ms: tipo no soportado ({type(value).__name__})")

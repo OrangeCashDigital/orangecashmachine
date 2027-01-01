@@ -27,6 +27,8 @@ import pytest
 from trading.application.oms import OMS
 from trading.domain.models.order import Order, OrderSide, OrderStatus
 
+from tests.trading._fakes import FakeBalancePort
+
 
 def _empty_portfolio():
     """PortfolioService vacío para tests de ciclo de vida (sin fills)."""
@@ -59,7 +61,7 @@ def _sg(side: OrderSide) -> Signal:
 
 
 def _oms() -> tuple[RiskManager, OMS]:
-    risk = RiskManager(config=_risk_cfg())
+    risk = RiskManager(config=_risk_cfg(), balance_port=FakeBalancePort())
 
     class _PendingExecutor:
         """Executor que deja la orden pendiente (sin I/O)."""
@@ -298,7 +300,7 @@ def test_resolve_cancel_noop_for_unknown_or_resolved() -> None:
 
 def test_submit_captures_exchange_order_id_on_fill() -> None:
     """submit() propaga result.state.order_id a Order.exchange_order_id."""
-    risk = RiskManager(config=_risk_cfg())
+    risk = RiskManager(config=_risk_cfg(), balance_port=FakeBalancePort())
 
     class _FillingExecutor:
         def execute(self, order: Order) -> OrderResult:
@@ -323,7 +325,7 @@ def test_submit_captures_exchange_order_id_even_when_rejected() -> None:
     """Captura el ID aunque accepted=False (reconciliación no confirmada) —
     el executor pudo haber creado la orden en el exchange antes de fallar
     la reconciliación; sin el ID, manage_open_orders no podría verificarla."""
-    risk = RiskManager(config=_risk_cfg())
+    risk = RiskManager(config=_risk_cfg(), balance_port=FakeBalancePort())
 
     class _UnconfirmedExecutor:
         def execute(self, order: Order) -> OrderResult:
@@ -341,7 +343,7 @@ def test_submit_captures_exchange_order_id_even_when_rejected() -> None:
 def test_submit_exchange_order_id_none_when_no_state() -> None:
     """Sin OrderState (p.ej. excepción antes del transport), el campo queda
     None — no se inventa un ID."""
-    risk = RiskManager(config=_risk_cfg())
+    risk = RiskManager(config=_risk_cfg(), balance_port=FakeBalancePort())
 
     class _NoStateExecutor:
         def execute(self, order: Order) -> OrderResult:

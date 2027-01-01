@@ -132,6 +132,27 @@ class TestOrchestrator:
 
         assert src.calls == 2  # fallo + reintento
         assert len(pub.published) == 1
+        assert orch.last_processed["coinglass"] == 1700000000000
+
+    async def test_retry_success_updates_checkpoint_to_latest_timestamp(self):
+        rows = [
+            {**_FUNDING_ROW, "updateTime": 1700000000000},
+            {**_FUNDING_ROW, "updateTime": 1700000005000},
+        ]
+        src = _FakeSource(rows=rows, failures_before_success=1)
+        pub = _FakePublisher()
+        orch = ExternalIngestionOrchestrator(
+            sources=[_cfg(max_attempts=2, backoff_factor=1.0, backoff_cap_s=0.01)],
+            get_source=lambda sid: src,
+            publisher=pub,
+        )
+        task = asyncio.create_task(orch.run())
+        await _wait_for(lambda: bool(pub.published))
+        orch._stop_event.set()
+        await asyncio.wait_for(task, timeout=5.0)
+
+        assert len(pub.published) == 2
+        assert orch.last_processed == {"coinglass": 1700000005000}
 
     async def test_exhausts_retries_and_continues_loop(self):
         src = _FakeSource(rows=[_FUNDING_ROW], failures_before_success=99)
@@ -149,6 +170,7 @@ class TestOrchestrator:
 
         assert not pub.published
         assert src.calls >= 3
+        assert orch.last_processed == {}
 
     async def test_source_created_once_and_closed_on_shutdown(self):
         created: dict[str, int] = {"n": 0}

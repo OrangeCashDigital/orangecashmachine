@@ -32,6 +32,8 @@ from trading.ports.outbound.transport import (
 )
 from trading.risk.manager import RiskManager
 
+from tests.trading._fakes import FakeBalancePort
+
 
 class _AcceptingExecutor:
     """OrderExecutor que acepta (fill) toda orden — sin I/O.
@@ -73,7 +75,7 @@ def _new_oms() -> tuple[RiskManager, OMS]:
     from portfolio.infra.memory_store import InMemoryPositionStore
     from portfolio.services.portfolio_service import PortfolioService
 
-    risk = RiskManager(config=_risk_cfg())
+    risk = RiskManager(config=_risk_cfg(), balance_port=FakeBalancePort())
     portfolio = PortfolioService(capital_usd=10_000.0, store=InMemoryPositionStore(), exchange="bybit")
     tracker = TradeTracker(exchange="bybit")
     oms = OMS(

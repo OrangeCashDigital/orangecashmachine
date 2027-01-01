@@ -211,8 +211,16 @@ class BalancePort(Protocol):
 
 
 # =============================================================================
-# market_data -> trading/portfolio  (freshness de datos de mercado, B-MD-001)
+# portfolio -> trading (PositionViewPort — lectura inmutable)
 # =============================================================================
+
+
+@runtime_checkable
+class PositionViewPort(Protocol):
+    """Puerto de lectura de posiciones abiertas."""
+
+    def get_position(self, symbol: str) -> Optional[Any]: ...
+    def list_positions(self) -> list[Any]: ...
 
 
 @dataclass(frozen=True)
