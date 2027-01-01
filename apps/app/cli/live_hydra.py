@@ -235,16 +235,28 @@ def main(argv: list[str] | None = None) -> int:
     portfolio_root = PortfolioCompositionRoot.assemble(config, capital_usd_override=cli_args.capital)
 
     from app.use_cases.execute_live import execute
+    from app.use_cases.execute_paper import execute as execute_paper
 
     try:
-        run_result = execute(
-            trading_cfg,
-            risk_cfg,
-            portfolio_service=portfolio_root.portfolio_service,
-            max_errors=params.max_errors,
-            min_confidence=params.min_confidence,
-            exchange_config=exchange_config,
-        )
+        if cli_args.mode == "paper":
+            # live --mode paper debe usar PaperExecutor, no assemble_live()
+            # (R1 bloquea assemble_live; paper es la ruta segura ADR-0016).
+            run_result = execute_paper(
+                trading_cfg,
+                risk_cfg,
+                portfolio_service=portfolio_root.portfolio_service,
+                dry_run=config.safety.dry_run,
+                min_confidence=params.min_confidence,
+            )
+        else:
+            run_result = execute(
+                trading_cfg,
+                risk_cfg,
+                portfolio_service=portfolio_root.portfolio_service,
+                max_errors=params.max_errors,
+                min_confidence=params.min_confidence,
+                exchange_config=exchange_config,
+            )
     except (KeyboardInterrupt, SystemExit) as exc:
         logger.warning("Live trading interrumpido | {}", exc)
         return 1

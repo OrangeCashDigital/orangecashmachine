@@ -39,6 +39,8 @@ from trading.ports.outbound.transport import ExchangeOrderStatus as TStatus
 from trading.ports.outbound.transport import OrderResult, OrderState
 from trading.risk.manager import RiskManager
 
+from tests.trading._fakes import FakeBalancePort
+
 _NOW = datetime(2024, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 
@@ -167,7 +169,7 @@ def _filled_order(
 
 
 def _new_oms(executor) -> tuple[RiskManager, OMS]:
-    risk = RiskManager(config=RiskConfig())
+    risk = RiskManager(config=RiskConfig(), balance_port=FakeBalancePort())
     portfolio = PortfolioService(capital_usd=10_000.0, store=InMemoryPositionStore(), exchange="bybit")
     tracker = TradeTracker(exchange="bybit")
     oms = OMS(
@@ -185,7 +187,7 @@ def _new_oms_with_tracker(executor, tracker: TradeTracker, portfolio=None) -> tu
     Si `portfolio` es None, crea uno nuevo. Si se pasa, usa el mismo
     portfolio que tiene el tracker (evita BUY y SELL en portfolios distintos).
     """
-    risk = RiskManager(config=RiskConfig())
+    risk = RiskManager(config=RiskConfig(), balance_port=FakeBalancePort())
     if portfolio is None:
         portfolio = PortfolioService(capital_usd=10_000.0, store=InMemoryPositionStore(), exchange="bybit")
     oms = OMS(
@@ -341,7 +343,7 @@ def _build_stop_loss_engine(stop_loss: StopLossConfig, close: float):
             )
         ]
     )
-    risk = RiskManager(config=RiskConfig(stop_loss=stop_loss))
+    risk = RiskManager(config=RiskConfig(stop_loss=stop_loss), balance_port=FakeBalancePort())
     portfolio2 = PortfolioService(capital_usd=10_000.0, store=InMemoryPositionStore(), exchange="bybit")
     tracker2 = TradeTracker(exchange="bybit")
     oms = OMS(
