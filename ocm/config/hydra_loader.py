@@ -355,13 +355,26 @@ def load_appconfig_standalone(
         if module_cfg is not None:
             cfg = OmegaConf.merge(cfg, module_cfg)
 
+    # alias de entornos: fallar explícitamente si falta el archivo
     env_file = _dir / "env" / f"{_env}.yaml"
     if env_file.exists():
         cfg = OmegaConf.merge(cfg, OmegaConf.load(env_file))
     else:
+        if _env in {"prod", "staging"}:
+            raise FileNotFoundError(
+                f"Env file not found for alias {_env!r}: {env_file}. "
+                "Utilizar nombres canónicos: 'production', 'development' o 'test'."
+            )
         logger.debug("load_appconfig_standalone | env_file_missing={}", env_file)
 
     _snapshot = write_snapshot if write_snapshot is not None else (_env == "production")
+    if _snapshot and run_id is None:
+        _snapshot = False
+        logger.warning(
+            "load_appconfig_standalone | run_id=None en producción, "
+            "deshabilitando snapshot de configuración para evitar ValueError."
+        )
+
     logger.debug(
         "load_appconfig_standalone | env={} config_dir={} snapshot={}",
         _env,

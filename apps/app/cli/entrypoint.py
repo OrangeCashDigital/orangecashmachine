@@ -138,4 +138,9 @@ def run(ctx: "RuntimeContext", pusher: "MetricsPusherPort | None" = None) -> int
         _log.error("entrypoint_no_successful_runs", failures=failures)
         return 1
 
+    from ocm.observability.metrics_runtime import MetricsRuntime
+    from ocm.observability.tracing import TracingRuntime
+
+    TracingRuntime().shutdown()
+    MetricsRuntime().shutdown()
     return 0

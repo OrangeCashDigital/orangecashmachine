@@ -3,7 +3,7 @@ from typing import Optional
 from unittest.mock import MagicMock
 
 import pytest
-from trading.infrastructure.kafka.trade_tracker_consumer import TradeTrackerConsumer
+from trading.infrastructure.streaming.trade_tracker_consumer import TradeTrackerConsumer
 
 from shared.kafka.schemas.orders import OrderFilledPayload
 

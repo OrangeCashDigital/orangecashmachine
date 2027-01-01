@@ -46,37 +46,7 @@ Principios: DIP · ISP · SRP · BC-04 · BC-56 · contrato fuerte de tipos
 
 from __future__ import annotations
 
-from typing import Optional, Protocol, runtime_checkable
-
-
-@runtime_checkable
-class MarketDataViewPort(Protocol):
-    """
-    Vista de lectura del order book L2 reconstruido (schema v2).
-
-    Implementado por: market_data.application.processing.book_builder.BookBuilder
-    Consumido por   : B-MD-004 (trading/risk, Fase 2) — sin consumidor en Fase 1.
-
-    Todos los métodos devuelven ``None`` si el libro no existe o no tiene
-    snapshot aplicado aún (fail-closed). ``is_ready`` es la compuerta que un
-    consumidor debe consultar ANTES de usar mid/spread/bid/ask (C1).
-    """
-
-    @property
-    def stale_threshold_ms(self) -> int:
-        """Umbral de staleness configurado (ms) para evaluar not_stale."""
-        ...
-
-    def mid_price(self, exchange: str, symbol: str) -> Optional[str]: ...
-    def best_bid(self, exchange: str, symbol: str) -> Optional[str]: ...
-    def best_ask(self, exchange: str, symbol: str) -> Optional[str]: ...
-    def spread(self, exchange: str, symbol: str) -> Optional[str]: ...
-    def depth(self, exchange: str, symbol: str) -> Optional[int]: ...
-
-    def is_ready(self, exchange: str, symbol: str, now_ms: int) -> bool:
-        """has_snapshot AND not_stale (C1). now_ms se pasa explícito (testeable)."""
-        ...
-
+from shared.contracts.boundaries import MarketDataViewPort
 
 __all__ = [
     "MarketDataViewPort",

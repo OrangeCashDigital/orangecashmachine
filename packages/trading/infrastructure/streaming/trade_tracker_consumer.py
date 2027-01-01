@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-trading/infrastructure/kafka/trade_tracker_consumer.py
-=======================================================
+trading/infrastructure/streaming/trade_tracker_consumer.py
+==========================================================
 
 Consumidor de `orders.filled` → TradeTracker.
 
@@ -131,7 +131,7 @@ class TradeTrackerConsumer:
                 # Poison pill: reintentar no cambia el resultado. Se descarta.
                 self._log.error("mensaje no-JSON descartado | error={}", exc)
                 continue
-            if not await self._on_event(event):
+            if not await self._on_event(event, headers=getattr(msg, "headers", None)):
                 all_processed = False
         return all_processed
 
@@ -143,14 +143,25 @@ class TradeTrackerConsumer:
         else:
             await self._consumer.close()
 
-    async def _on_event(self, event: dict[str, Any]) -> bool:
+    async def _on_event(self, event: dict[str, Any], headers: Optional[list[tuple[str, bytes]]] = None) -> bool:
         """True = procesado o descartado definitivamente; False = reintentar."""
-        try:
-            payload = OrderFilledPayload.from_dict(event)
-        except (OrderSchemaVersionError, KeyError, TypeError, ValueError) as exc:
-            # Poison pill: reintentar no cambia el resultado. Se descarta.
-            self._log.error("payload inválido — descartado | error={}", exc)
-            return True
+        from loguru import logger as trace_logger
+
+        # Extraer request_id de los headers
+        request_id_val = "-"
+        if headers:
+            for k, v in headers:
+                if k == "request_id":
+                    request_id_val = v.decode() if isinstance(v, bytes) else str(v)
+                    break
+
+        # Contextualizar para logs
+        with trace_logger.contextualize(request_id=request_id_val):
+            try:
+                payload = OrderFilledPayload.from_dict(event)
+            except (OrderSchemaVersionError, KeyError, TypeError, ValueError) as exc:
+                self._log.error("payload inválido — descartado | error={}", exc)
+                return True
 
         key = f"{_DEDUPE_KEY_PREFIX}{payload.event_id}"
         try:

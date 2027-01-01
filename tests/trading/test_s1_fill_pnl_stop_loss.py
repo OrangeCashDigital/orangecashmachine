@@ -176,6 +176,7 @@ def _new_oms(executor) -> tuple[RiskManager, OMS]:
         risk_manager=risk,
         executor=executor,
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
     return risk, oms
@@ -194,6 +195,7 @@ def _new_oms_with_tracker(executor, tracker: TradeTracker, portfolio=None) -> tu
         risk_manager=risk,
         executor=executor,
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
     return risk, oms
@@ -350,6 +352,7 @@ def _build_stop_loss_engine(stop_loss: StopLossConfig, close: float):
         risk_manager=risk,
         executor=_SignalPriceExecutor(),
         portfolio=portfolio2,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker2, portfolio2),
     )
     engine = TradingEngine(

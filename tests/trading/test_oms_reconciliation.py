@@ -56,7 +56,7 @@ def mocks():
 
 def test_resolve_cancel_fill_prevails_over_cancel(mocks):
     # Setup
-    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"])
+    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"], exchange="bybit")
     signal = MockSignal("BTC/USDT", 1.0)
 
     # 1. Submit and cancel
@@ -85,7 +85,7 @@ def test_resolve_cancel_fill_prevails_over_cancel(mocks):
 
 def test_resolve_cancel_confirmed_cancel(mocks):
     # Setup
-    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"])
+    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"], exchange="bybit")
     signal = MockSignal("BTC/USDT", 1.0)
 
     order = oms.submit(signal)
@@ -105,7 +105,7 @@ def test_resolve_cancel_confirmed_cancel(mocks):
 
 def test_resolve_cancel_invalid_state_stays_cancelling(mocks):
     # Setup
-    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"])
+    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"], exchange="bybit")
     signal = MockSignal("BTC/USDT", 1.0)
 
     order = oms.submit(signal)
@@ -131,7 +131,7 @@ def test_submit_partial_fill_keeps_order_open(mocks):
             fees=0.0,
         )
     )
-    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"])
+    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"], exchange="bybit")
 
     order = oms.submit(MockSignal("BTC/USDT", 1.0))
 
@@ -145,7 +145,7 @@ def test_submit_partial_fill_keeps_order_open(mocks):
 
 
 def test_resolve_cancel_partial_fill_stays_cancelling(mocks):
-    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"])
+    oms = OMS(risk_manager=mocks["risk"], executor=mocks["executor"], portfolio=mocks["portfolio"], exchange="bybit")
 
     order = oms.submit(MockSignal("BTC/USDT", 1.0))
     assert order is not None
@@ -175,6 +175,7 @@ def test_resolve_cancel_cancelled_after_partial_books_executed_qty(mocks):
         risk_manager=mocks["risk"],
         executor=mocks["executor"],
         portfolio=mocks["portfolio"],
+        exchange="bybit",
         on_fill=on_fill,
     )
 

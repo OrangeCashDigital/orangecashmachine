@@ -1,8 +1,4 @@
-import time
-
 import pytest
-
-from shared.contracts.boundaries import BalanceSnapshot
 
 
 @pytest.fixture(autouse=True)
@@ -10,17 +6,7 @@ def _isolated_trade_db(tmp_path, monkeypatch):
     monkeypatch.setenv("TRADE_TRACKER_DB", str(tmp_path / "trade_tracker.db"))
 
 
-class StaticBalancePort:
-    def __init__(self, capital: float):
-        self._capital = capital
-
-    def get_balance(self, currency: str = "USDT") -> BalanceSnapshot:
-        return BalanceSnapshot(
-            currency=currency,
-            total=self._capital,
-            available_operational=self._capital,
-            locked=0.0,
-            unrealised_pnl=0.0,
-            read_at_ms=int(time.time() * 1000),
-            source="test",
-        )
+# `StaticBalancePort` ELIMINADO (auditoría 2027-01-01): cero consumidores
+# (grep global). Los tests que necesitan balance fijo usan sus propios fakes
+# (p.ej. `_StaticBalancePort` en test_f2_risk_exposure.py, `FakeBalancePort`
+# en tests/trading/_fakes.py).

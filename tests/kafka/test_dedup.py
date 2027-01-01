@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 """
-tests/streaming/test_dedup.py
+tests/kafka/test_dedup.py
 ================================
 
 Tests de SeenFilter, PersistentSeenFilter y CompositeSeenFilter.

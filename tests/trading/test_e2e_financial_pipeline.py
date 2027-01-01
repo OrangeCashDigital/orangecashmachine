@@ -30,7 +30,7 @@ from typing import Awaitable, Callable, Literal, Optional
 import pytest
 from portfolio.models.position import PositionSnapshot
 from trading.analytics.trade_tracker import TradeTracker
-from trading.infrastructure.kafka.trade_tracker_consumer import TradeTrackerConsumer
+from trading.infrastructure.streaming.trade_tracker_consumer import TradeTrackerConsumer
 
 from ocm.runtime.state.cursor_store import InMemoryCursorStore
 from shared.kafka.schemas.orders import OrderFilledPayload

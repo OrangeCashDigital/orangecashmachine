@@ -251,6 +251,7 @@ class TestMainFailFast:
             feeds = {"bybit": _Entry()}
 
         class _Cfg:
+            exchanges = {"bybit": object()}
             feeds = _Feeds()
 
         monkeypatch.setattr(streaming_hydra, "_load_config", lambda env, *, run_id=None: _Cfg())
@@ -261,6 +262,7 @@ class TestMainFailFast:
             feeds = {}
 
         class _Cfg:
+            exchanges = {"bybit": object()}
             feeds = _Feeds()
 
         monkeypatch.setattr(streaming_hydra, "_load_config", lambda env, *, run_id=None: _Cfg())

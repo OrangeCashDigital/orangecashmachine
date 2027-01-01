@@ -48,6 +48,8 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
 
 from market_data.adapters.outbound.exchange.ccxt_credentials import build_ccxt_credentials
+from market_data.adapters.inbound.http.freshness_adapter import FreshnessAdapter
+from market_data.application.use_cases.freshness_checker import FreshnessChecker, FreshnessThresholds
 from ocm.config import env_vars
 from ocm.observability import bind_pipeline, bootstrap_logging, configure_logging
 from ocm.runtime import guard_context
@@ -70,7 +72,10 @@ def build_context() -> RuntimeContext:
     from ocm.runtime.run_config import RunConfig
 
     run_cfg = RunConfig.from_env()
-    app_cfg = load_appconfig_standalone(env=run_cfg.env)
+    app_cfg = load_appconfig_standalone(env=run_cfg.env, run_id=run_cfg.run_id)
+    from ocm.runtime.environment_validator import EnvironmentValidator
+
+    EnvironmentValidator().check(app_cfg, run_cfg)
     return RuntimeContext(
         app_config=app_cfg,
         run_config=run_cfg,
@@ -110,6 +115,7 @@ class _ServiceState:
     healthy: bool = False
     last_run: Optional[float] = None
     last_result: str = "pending"
+    freshness_adapter: Optional["FreshnessAdapter"] = None  # inyectado en lifespan
 
 
 _state = _ServiceState()
@@ -360,6 +366,10 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     _state.storage_factory = IcebergStorageFactory()
 
+    # F-DPL-02: Initialize freshness adapter for health/readiness checks
+    freshness_checker = FreshnessChecker()
+    _state.freshness_adapter = FreshnessAdapter(freshness_checker, _state.storage_factory)
+
     _state.guard = guard
     _state.ctx = ctx
     _state.started = time.monotonic()
@@ -502,14 +512,31 @@ async def ready() -> JSONResponse:
     Retorna 200 si el servicio puede aceptar tráfico:
     - Config cargada
     - Primera ejecución iniciada (last_run no None) O primera aún en curso
+    - Freshness de Silver y Gold dentro de umbrales (F-DPL-02)
 
     Kubernetes usa este endpoint para controlar el routing de tráfico.
     """
-    if _state.ctx is None:
+    if _state.ctx is None or (_state.last_run is None and getattr(_state, "ingestion_task", None) is None):
         return JSONResponse(
             status_code=503,
             content={"status": "not_ready", "reason": "context_not_initialized"},
         )
+    
+    # F-DPL-02: Check freshness of Silver and Gold layers
+    if _state.freshness_adapter is not None:
+        freshness_status = _state.freshness_adapter.get_readiness_status()
+        
+        if not freshness_status["ready"]:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "status": "not_ready",
+                    "reason": "freshness_check_failed",
+                    "service": _SERVICE_NAME,
+                    "freshness": freshness_status,
+                },
+            )
+    
     return JSONResponse(
         status_code=200,
         content={
@@ -517,7 +544,9 @@ async def ready() -> JSONResponse:
             "service": _SERVICE_NAME,
             "env": _state.ctx.environment,
             "last_run_s": (round(time.monotonic() - _state.last_run, 1) if _state.last_run else None),
+            "freshness": _state.freshness_adapter.get_readiness_status() if _state.freshness_adapter else None,
         },
+    )
     )
 
 

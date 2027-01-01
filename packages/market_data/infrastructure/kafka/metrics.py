@@ -16,6 +16,7 @@ Métricas expuestas
   ocm_kafka_events_published_total   — mensajes enviados al producer (Counter)
   ocm_kafka_events_processed_total   — mensajes procesados con commit (Counter)
   ocm_kafka_events_failed_total      — mensajes fallados por categoría (Counter)
+  ocm_kafka_dlq_recovery_attempts_total — recovery de producer del DLQ (Counter)
   ocm_kafka_processing_latency_ms    — latencia de procesamiento (Histogram)
 
 Labels
@@ -119,6 +120,12 @@ _events_failed = _make_counter(
     ["topic", "exchange", "reason"],
 )
 
+_dlq_recovery_attempts = _make_counter(
+    "ocm_kafka_dlq_recovery_attempts_total",
+    "Total de intentos de recovery del producer del DLQ (producer not started)",
+    ["topic", "component"],
+)
+
 _processing_latency = _make_histogram(
     "ocm_kafka_processing_latency_ms",
     "Latencia de procesamiento end-to-end en ms",
@@ -174,6 +181,10 @@ class KafkaMetrics:
             exchange=exchange,
             reason=reason,
         ).inc()
+
+    def dlq_recovery_attempt(self, component: str = "unknown") -> None:
+        """Registra un intento de recovery automático del producer del DLQ."""
+        _dlq_recovery_attempts.labels(topic=self._topic, component=component).inc()
 
 
 # ---------------------------------------------------------------------------

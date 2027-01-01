@@ -9,11 +9,13 @@ from aiokafka.admin import AIOKafkaAdminClient, NewTopic
 from market_data.adapters.outbound.kafka_gap_publisher import KafkaGapPublisher
 from market_data.domain.events.gap_events import OrderBookGapDetectedEvent
 
+from ocm.config.env_vars import KAFKA_BOOTSTRAP_SERVERS, OCM_TEST_KAFKA_CLUSTER_ID
+
 pytestmark = pytest.mark.integration
 
 # Broker real dedicado
-BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9093")
-EXPECTED_CLUSTER_ID = os.getenv("OCM_TEST_KAFKA_CLUSTER_ID", "BzDDULoJTiyazxHGjtSIhg")
+BOOTSTRAP_SERVERS = os.getenv(KAFKA_BOOTSTRAP_SERVERS, "localhost:9093")
+EXPECTED_CLUSTER_ID = os.getenv(OCM_TEST_KAFKA_CLUSTER_ID, "redpanda.93cba160-a9dd-4ea0-8244-f6f04965f74d")
 TOPIC_NAME = "market.gaps.test"
 
 

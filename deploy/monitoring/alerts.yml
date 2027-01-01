@@ -64,3 +64,13 @@ groups:
           severity: warning
         annotations:
           summary: "Fallo sostenido de publicación WS→Kafka para {{ $labels.exchange }} (topic {{ $labels.topic }}, reason {{ $labels.reason }}): {{ $value }}/s"
+
+      # #180: recovery repetido del producer del DLQ ("producer not started")
+      # indica que el arranque del writer/consumidor no garantiza DLQ listo.
+      - alert: KafkaDlqRecoveryHigh
+        expr: increase(ocm_kafka_dlq_recovery_attempts_total[1h]) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Recovery del producer DLQ > 5/h en {{ $labels.component }} (topic {{ $labels.topic }}): {{ $value }}"

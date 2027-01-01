@@ -108,6 +108,7 @@ def _chain(executor) -> tuple[OMS, PortfolioService, RiskManager]:
         risk_manager=risk,
         executor=executor,
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
     return oms, portfolio, risk
@@ -294,6 +295,7 @@ def test_stop_loss_sell_request_respects_position_quantity() -> None:
         risk_manager=risk,
         executor=_ScriptedExecutor({"sell": [(48_000.0, 0.37, 0.0)]}),
         portfolio=portfolio,
+        exchange="bybit",
     )
     engine = TradingEngine(
         strategy=_NoSignalStrategy(),

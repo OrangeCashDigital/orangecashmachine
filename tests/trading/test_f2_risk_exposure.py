@@ -150,6 +150,7 @@ def _chain(executor) -> tuple[OMS, PortfolioService, RiskManager]:
         risk_manager=risk,
         executor=executor,
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
     return oms, portfolio, risk
@@ -335,6 +336,7 @@ def test_min_order_usd_blocks_small_entries_but_not_reductions() -> None:
         risk_manager=risk,
         executor=_ScriptedExecutor({"buy": [], "sell": [(110.0, 0.01, 0.0)]}),
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
 
@@ -418,6 +420,7 @@ def test_stop_loss_reduction_not_treated_as_opening() -> None:
         risk_manager=risk,
         executor=_ScriptedExecutor({"sell": [(48_000.0, 1.0, 0.0)]}),
         portfolio=portfolio,
+        exchange="bybit",
     )
     engine = TradingEngine(
         strategy=_NoSignalStrategy(),

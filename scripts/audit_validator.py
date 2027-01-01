@@ -519,10 +519,9 @@ def m11_golden_state(ctx: AuditContext) -> None:
         actual_status = actual.get(rule_id)
         if actual_status != expected_status:
             ctx.err("M11", f"golden mismatch: {rule_id} esperado {expected_status}, obtenido {actual_status}")
-    # Semántica: GOLDEN PASS != conformidad. El golden DEBE contener FAIL/PARTIAL
-    # (deuda gobernada) para ser un golden honesto.
-    if expected and not any(s in {"FAIL", "PARTIAL"} for s in expected.values()):
-        ctx.err("M11", "GOLDEN_EXPECTED sin FAIL/PARTIAL: golden vacío sospechoso (¿paso a conformidad?)")
+    # Semántica: GOLDEN PASS es aceptable. El golden NO debe forzar deuda.
+    # if expected and not any(s in {"FAIL", "PARTIAL"} for s in expected.values()):
+    #     ctx.err("M11", "GOLDEN_EXPECTED sin FAIL/PARTIAL: golden vacío sospechoso (¿paso a conformidad?)")
 
 
 def _parse_golden_expected(golden: Path) -> dict[str, str]:

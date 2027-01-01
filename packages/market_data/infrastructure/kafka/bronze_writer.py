@@ -85,6 +85,7 @@ from market_data.infrastructure.kafka.dedup import (
     SeenFilter,
 )
 from market_data.infrastructure.kafka.metrics import KafkaMetrics
+from market_data.infrastructure.kafka.mixins import DlqMixin
 from market_data.infrastructure.storage.bronze.bronze_storage import BronzeStorage
 from market_data.ports.outbound.kafka_consumer import KafkaConsumerPort, KafkaMessage
 from market_data.ports.outbound.kafka_producer import KafkaProducerPort
@@ -95,7 +96,7 @@ from shared.kafka.serializer import deserialize as _shared_deserialize
 from shared.kafka.topics import TOPIC_DLQ
 
 
-class KafkaBronzeWriter:
+class KafkaBronzeWriter(DlqMixin):
     """
     Stream processor: ohlcv.raw → Iceberg Bronze.
 
@@ -212,6 +213,7 @@ class KafkaBronzeWriter:
         handled = 0
         processed = 0
         write_errors = 0
+        dlq_failures = 0
         groups: dict[tuple[str, str, str], list[tuple[EventPayload, pl.DataFrame]]] = {}
         seen_in_batch: set[str] = set()
 
@@ -220,6 +222,9 @@ class KafkaBronzeWriter:
             prepared = await self._prepare_message(msg, seen_in_batch)
             if prepared is None:
                 handled += 1
+                continue
+            if prepared == "dlq_error":
+                dlq_failures += 1
                 continue
             event, df = prepared
             seen_in_batch.add(event.event_id)
@@ -252,29 +257,36 @@ class KafkaBronzeWriter:
                 self._dedup.mark_seen(event.event_id)
             processed += len(items)
 
-        if write_errors == 0 and (processed + handled) > 0:
+        failures = write_errors + dlq_failures
+        if failures == 0 and (processed + handled) > 0:
             await self._consumer.commit()
-        elif write_errors > 0:
+        elif failures > 0:
             self._log.bind(
                 write_errors=write_errors,
+                dlq_failures=dlq_failures,
                 processed=processed,
                 handled=handled,
-            ).warning("bronze_writer_commit_skipped — write errors en batch, se reintentará en el próximo poll")
+            ).warning("bronze_writer_commit_skipped — write/DLQ errors en batch, se reintentará en el próximo poll")
 
         self._log.bind(
             processed=processed,
             handled=handled,
             write_errors=write_errors,
+            dlq_failures=dlq_failures,
             total=len(messages),
             commits=len(groups),
         ).debug("bronze_writer_cycle")
 
-        return processed, write_errors
+        return processed, failures
 
     async def _prepare_message(
         self, msg: KafkaMessage, seen_in_batch: set[str]
-    ) -> "tuple[EventPayload, pl.DataFrame] | None":
-        """None = mensaje handled (DLQ/dedup/vacío). Si no, (event, df) listo para escribir."""
+    ) -> "tuple[EventPayload, pl.DataFrame] | str | None":
+        """
+        None  = mensaje handled (DLQ OK / dedup / vacío).
+        "dlq_error" = fallo DLQ → NO commitear offset.
+        tuple = (event, df) listo para escribir.
+        """
         try:
             event: EventPayload = _shared_deserialize(msg.value, EventPayload)
         except Exception as exc:
@@ -283,7 +295,8 @@ class KafkaBronzeWriter:
                 offset=msg.offset,
                 error=str(exc),
             )
-            await self._send_to_dlq(msg, reason=f"deserialize_error:{exc}")
+            if not await self._send_to_dlq(msg, reason=f"deserialize_error:{exc}"):
+                return "dlq_error"
             return None
 
         if event.event_id in seen_in_batch or self._dedup.is_duplicate(event.event_id):
@@ -292,7 +305,8 @@ class KafkaBronzeWriter:
 
         if not event.bars:
             self._log.bind(event_id=event.event_id).warning("bronze_writer_empty_bars — descartado")
-            await self._send_to_dlq(msg, reason="empty_bars")
+            if not await self._send_to_dlq(msg, reason="empty_bars"):
+                return "dlq_error"
             return None
 
         df = pl.DataFrame(
@@ -317,7 +331,8 @@ class KafkaBronzeWriter:
         Returns
         -------
         "written"     : escrito a Bronze → cuenta para commit.
-        "handled"     : DLQ / dedup / bars vacío → cuenta para commit.
+        "handled"     : DLQ OK / dedup / bars vacío → cuenta para commit.
+        "dlq_error"   : fallo DLQ → NO commitear el batch.
         "write_error" : fallo Bronze → NO commitear el batch.
         """
         # ── Deserializar — SSOT: shared.kafka.serializer ──────────────
@@ -329,8 +344,7 @@ class KafkaBronzeWriter:
                 offset=msg.offset,
                 error=str(exc),
             )
-            await self._send_to_dlq(msg, reason=f"deserialize_error:{exc}")
-            return "handled"
+            return "handled" if await self._send_to_dlq(msg, reason=f"deserialize_error:{exc}") else "dlq_error"
 
         # ── Dedup check (L1 → L2 durable si está disponible) ──────────
         # B-19: NO marcar aquí. El mark_seen durable ocurre SOLO después
@@ -343,8 +357,7 @@ class KafkaBronzeWriter:
         # ── Validar barras ────────────────────────────────────────────
         if not event.bars:
             self._log.bind(event_id=event.event_id).warning("bronze_writer_empty_bars — descartado")
-            await self._send_to_dlq(msg, reason="empty_bars")
-            return "handled"
+            return "handled" if await self._send_to_dlq(msg, reason="empty_bars") else "dlq_error"
 
         # ── Construir DataFrame ───────────────────────────────────────
         df = pl.DataFrame(

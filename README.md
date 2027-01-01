@@ -267,7 +267,7 @@ El stack se levanta con Docker Compose (puertos configurables vía `*_HOST_PORT`
 | Grafana     | http://localhost:3000 | Dashboards provisionados desde `deploy/`     |
 | Loki        | http://localhost:3100 | Logs estructurados vía Promtail              |
 | Pushgateway | http://localhost:9091 | Métricas push desde jobs batch               |
-| Alertmanager| http://localhost:9093 | Alertas (deadman switch del pipeline)        |
+| Alertmanager| http://localhost:9094 | Alertas (deadman switch del pipeline)        |
 | Kafka UI    | http://localhost:8080 | Inspección de tópicos Kafka                  |
 | Redis       | localhost:6379        | Estado compartido, cursores (TCP)            |
 

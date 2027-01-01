@@ -182,7 +182,7 @@ class OrderBookKafkaProducer:
                 )
             self._metrics.event_published(exchange=exchange)
             self._metrics.event_processed(exchange=exchange, latency_ms=t.elapsed_ms)
-            self._log.bind(exchange=exchange, symbol=symbol).info(
+            self._log.bind(exchange=exchange, symbol=symbol).debug(
                 "orderbook_snapshot_published | bids={} asks={}", len(bids), len(asks)
             )
         except Exception as exc:
@@ -242,7 +242,7 @@ class OrderBookKafkaProducer:
                 )
             self._metrics.event_published(exchange=exchange)
             self._metrics.event_processed(exchange=exchange, latency_ms=t.elapsed_ms)
-            self._log.bind(exchange=exchange, symbol=symbol).info(
+            self._log.bind(exchange=exchange, symbol=symbol).debug(
                 "orderbook_delta_published | update_id={} bids={} asks={}", update_id, len(bids), len(asks)
             )
         except Exception as exc:

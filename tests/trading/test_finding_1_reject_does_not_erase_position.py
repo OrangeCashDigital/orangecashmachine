@@ -74,6 +74,7 @@ def _make_chain(executor) -> tuple[RiskManager, OMS, PortfolioService]:
         risk_manager=risk,
         executor=executor,
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
     return risk, oms, portfolio

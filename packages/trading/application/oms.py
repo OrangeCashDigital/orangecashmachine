@@ -93,6 +93,8 @@ from loguru import logger
 
 from shared.contracts.boundaries import (
     ExecutionGuardPort,
+    MarketDataViewPort,
+    OrderEventPublisherPort,
     SignalProtocol,
 )  # DIP — execution depende de abstraccion
 from trading.application.freshness_enforcement import FreshnessBlockedError, FreshnessEnforcement
@@ -169,11 +171,13 @@ class OMS:
         risk_manager: RiskManager,
         executor: OrderExecutor,
         portfolio: "PortfolioService",
+        exchange: str,
         guard: Optional[ExecutionGuardPort] = None,
         on_fill: Optional[Callable[[Order], None]] = None,
         on_reject: Optional[Callable[[Order], None]] = None,
         freshness_enforcement: Optional[FreshnessEnforcement] = None,
-        event_bus: Optional[Any] = None,
+        market_data_view: Optional[MarketDataViewPort] = None,
+        event_bus: Optional[OrderEventPublisherPort] = None,
     ) -> None:
         if risk_manager is None:
             raise ValueError("OMS: risk_manager es obligatorio")
@@ -185,10 +189,12 @@ class OMS:
         self._risk = risk_manager
         self._executor = executor
         self._portfolio = portfolio
+        self._exchange = exchange
         self._guard = guard
         self._on_fill = on_fill
         self._on_reject = on_reject
         self._freshness_enforcement = freshness_enforcement
+        self._market_data_view = market_data_view
         self._event_bus = event_bus
 
         self._orders: dict[str, Order] = {}
@@ -238,6 +244,19 @@ class OMS:
                     exc.reason,
                     exc.stream_id or "-",
                     exc.detail or "-",
+                )
+                return None
+
+        # B-MD-004: Validar market readiness vía MarketDataViewPort (C1)
+        if self._market_data_view is not None:
+            import time
+
+            now_ms = int(time.time() * 1000)
+            if not self._market_data_view.is_ready(exchange=self._exchange, symbol=signal.symbol, now_ms=now_ms):
+                self._log.error(
+                    "submit bloqueado — market data not ready | symbol={} exchange={}",
+                    signal.symbol,
+                    self._exchange,
                 )
                 return None
 

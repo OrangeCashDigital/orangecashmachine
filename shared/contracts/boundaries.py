@@ -329,3 +329,33 @@ class ExecutionGuardPort(Protocol):
     def summary(self) -> dict[str, Any]:
         """Resumen del estado del guard para record_run / logging."""
         ...
+
+
+# =============================================================================
+# market_data -> trading (MarketDataViewPort — lectura pública del order book L2)
+# =============================================================================
+
+
+@runtime_checkable
+class MarketDataViewPort(Protocol):
+    """
+    Vista de lectura del order book L2 reconstruido (schema v2).
+
+    Implementado por: market_data.application.processing.book_builder.BookBuilder
+    Consumido por   : B-MD-004 (trading/risk, Fase 2)
+    """
+
+    @property
+    def stale_threshold_ms(self) -> int:
+        """Umbral de staleness configurado (ms) para evaluar not_stale."""
+        ...
+
+    def mid_price(self, exchange: str, symbol: str) -> Optional[str]: ...
+    def best_bid(self, exchange: str, symbol: str) -> Optional[str]: ...
+    def best_ask(self, exchange: str, symbol: str) -> Optional[str]: ...
+    def spread(self, exchange: str, symbol: str) -> Optional[str]: ...
+    def depth(self, exchange: str, symbol: str) -> Optional[int]: ...
+
+    def is_ready(self, exchange: str, symbol: str, now_ms: int) -> bool:
+        """has_snapshot AND not_stale (C1). now_ms se pasa explícito (testeable)."""
+        ...

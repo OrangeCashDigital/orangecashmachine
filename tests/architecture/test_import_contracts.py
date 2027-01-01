@@ -16,8 +16,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parent.parent.parent
 MARKET_DATA = ROOT / "packages" / "market_data"
 APPLICATION = MARKET_DATA / "application"
@@ -211,8 +209,10 @@ class TestPortsAbstraction:
 
     def test_null_publisher_is_co_located_with_protocol(self):
         port_file = PORTS / "outbound" / "publisher_port.py"
-        if not port_file.exists():
-            pytest.skip("publisher_port.py no existe aún")
+        # Fail-closed (antes: pytest.skip que enmascaraba la eliminación del
+        # fichero; su existencia es obligatoria por contrato — ver también
+        # TestPublisherPortContract en tests/architecture/test_kafka_contracts.py).
+        assert port_file.exists(), "publisher_port.py debe existir — NullPublisher se co-ubica con el port"
         src = port_file.read_text()
         assert "NullPublisher" in src, (
             "NullPublisher (NullObject del port) debe estar co-ubicado con OHLCVPublisherPort en publisher_port.py"
@@ -228,8 +228,9 @@ class TestCompositionRoot:
 
     def test_composition_root_is_frozen_dataclass(self):
         cr = INFRA / "bootstrap" / "composition_root.py"
-        if not cr.exists():
-            pytest.skip("composition_root.py no existe")
+        # Fail-closed (antes: pytest.skip que enmascaraba la eliminación del
+        # fichero obligatorio por BC-38).
+        assert cr.exists(), "composition_root.py debe existir (BC-38) — no se puede verificar frozen=True"
         src = cr.read_text()
         assert "frozen=True" in src, "CompositionRoot debe ser un dataclass frozen=True — inmutable tras construcción"
 
@@ -296,8 +297,9 @@ class TestPortfolioCompositionRoot:
 
     def test_composition_root_is_frozen_dataclass(self):
         cr = PORTFOLIO_BOOTSTRAP / "composition_root.py"
-        if not cr.exists():
-            pytest.skip("composition_root.py no existe")
+        # Fail-closed (antes: pytest.skip que enmascaraba la eliminación del
+        # fichero obligatorio por BC-43).
+        assert cr.exists(), "composition_root.py debe existir (BC-43) — no se puede verificar frozen=True"
         src = cr.read_text()
         assert "frozen=True" in src, "CompositionRoot debe ser un dataclass frozen=True — inmutable tras construcción"
 

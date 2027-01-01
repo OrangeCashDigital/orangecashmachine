@@ -141,14 +141,15 @@ class TracingRuntime:
                 return False
 
     def shutdown(self) -> None:
-        """Limpieza explícita del subsistema.
-
-        OTel no expone un stop global reversible — registramos el estado.
-        """
-        global _STARTED
-        if _STARTED:
+        """Limpieza explícita del subsistema."""
+        global _STARTED, _ACTIVE_TRACER_PROVIDER
+        if _STARTED and _ACTIVE_TRACER_PROVIDER:
             _log.bind(endpoint=self.endpoint).debug("tracing_shutdown")
+            _ACTIVE_TRACER_PROVIDER.force_flush()
+            _ACTIVE_TRACER_PROVIDER.shutdown()
             _STARTED = False
+            _ACTIVE_TRACER_PROVIDER = None
+            self._started = False
 
 
 # Singleton de proceso — único TracingRuntime por proceso

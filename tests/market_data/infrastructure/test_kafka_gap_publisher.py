@@ -7,15 +7,11 @@ from market_data.domain.events.gap_events import OrderBookGapDetectedEvent
 from market_data.infrastructure.kafka.metrics import KafkaMetrics
 from market_data.infrastructure.kafka.producer import KafkaProducerAdapter
 
-
-@pytest.fixture
-def publisher():
-    return KafkaGapPublisher(
-        bootstrap_servers="localhost:9092",
-        topic="market.gaps.test",
-        is_test_env=True,
-        broker_identity="e2e-test-broker",
-    )
+# Fixture `publisher` ELIMINADA (reingeniería 2027-01-01): cero consumidores —
+# los 7 tests del fichero construyen su propia instancia local de
+# KafkaGapPublisher (la fixture era shadowed por cada test). Verificado por
+# escaneo de fixtures sin consumidores (grep del nombre en tests/: ninguna
+# función test la pide como parámetro).
 
 
 @pytest.mark.asyncio

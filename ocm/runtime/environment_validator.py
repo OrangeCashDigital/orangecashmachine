@@ -91,6 +91,7 @@ class EnvironmentValidator:
         if run_cfg.env in self._PRODUCTION_ENVS:
             self._check_production_credentials(config, log)
             self._check_production_test_symbols(config, log)
+            self._check_production_exchange_authorization(config, log)
             self._check_storage_path(config, log)
 
         log.info("environment_validation_passed | env={}", run_cfg.env)
@@ -115,7 +116,11 @@ class EnvironmentValidator:
     def _check_production_credentials(config: "AppConfig", log: Any) -> None:
         """En producción, todos los exchanges habilitados deben tener credenciales."""
         exchanges = getattr(config, "exchanges", [])
-        missing = [exc.name.value for exc in exchanges if not getattr(exc, "has_credentials", False)]
+        missing = [
+            exc.name.value
+            for exc in exchanges
+            if getattr(exc, "enabled", False) and not getattr(exc, "has_credentials", False)
+        ]
         if missing:
             log.critical(
                 "environment_check_failed",
@@ -176,4 +181,41 @@ class EnvironmentValidator:
                 f"Production storage path '{path_str}' contains a development fragment. "
                 "Set OCM_STORAGE__DATA_LAKE__PATH to a production path "
                 "(e.g. /var/lib/orangecashmachine/data_platform/data_lake)."
+            )
+
+    @staticmethod
+    def _check_production_exchange_authorization(config: "AppConfig", log: Any) -> None:
+        """
+        En producción, todos los exchanges habilitados deben tener autorización explícita.
+
+        Esta es una protección fail-closed que previene que exchanges no autorizados
+        sean activados en modo LIVE sin autorización explícita.
+
+        F-DPL-01: Implementa mecanismo fail-closed para impedir activación de
+        proveedores no autorizados en LIVE.
+        """
+        exchanges = getattr(config, "exchanges", [])
+        unauthorized = []
+
+        for exchange in exchanges:
+            if not exchange.enabled:
+                continue
+
+            # Check for explicit authorization marker
+            authorized = getattr(exchange, "authorized_for_production", False)
+
+            if not authorized:
+                unauthorized.append(exchange.name.value)
+
+        if unauthorized:
+            log.critical(
+                "environment_check_failed",
+                check="production_exchange_authorization",
+                unauthorized_exchanges=unauthorized,
+                reason="Exchanges enabled in production without explicit authorization",
+            )
+            raise EnvironmentMismatchError(
+                f"Production environment requires explicit authorization for all enabled exchanges. "
+                f"Unauthorized: {unauthorized}. "
+                f"Set 'authorized_for_production: true' for each exchange that should trade in production."
             )

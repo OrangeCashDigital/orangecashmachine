@@ -69,7 +69,7 @@ def _oms() -> tuple[RiskManager, OMS]:
         def execute(self, order: Order) -> OrderResult:
             return OrderResult(accepted=False, reason="pending")
 
-    oms = OMS(risk_manager=risk, executor=_PendingExecutor(), portfolio=_empty_portfolio())
+    oms = OMS(risk_manager=risk, executor=_PendingExecutor(), portfolio=_empty_portfolio(), exchange="bybit")
     return risk, oms
 
 
@@ -313,7 +313,7 @@ def test_submit_captures_exchange_order_id_on_fill() -> None:
             )
             return OrderResult(accepted=True, state=state)
 
-    oms = OMS(risk_manager=risk, executor=_FillingExecutor(), portfolio=_empty_portfolio())
+    oms = OMS(risk_manager=risk, executor=_FillingExecutor(), portfolio=_empty_portfolio(), exchange="bybit")
     order = oms.submit(_sg(OrderSide.BUY))
 
     assert order is not None
@@ -332,7 +332,7 @@ def test_submit_captures_exchange_order_id_even_when_rejected() -> None:
             state = OrderState(order_id="exch-67890", status=ExchangeStatus.SUBMITTED)
             return OrderResult(accepted=False, reason="reconciliation_no_confirmed", state=state)
 
-    oms = OMS(risk_manager=risk, executor=_UnconfirmedExecutor(), portfolio=_empty_portfolio())
+    oms = OMS(risk_manager=risk, executor=_UnconfirmedExecutor(), portfolio=_empty_portfolio(), exchange="bybit")
     order = oms.submit(_sg(OrderSide.BUY))
 
     assert order is not None
@@ -349,7 +349,7 @@ def test_submit_exchange_order_id_none_when_no_state() -> None:
         def execute(self, order: Order) -> OrderResult:
             return OrderResult(accepted=False, reason="transport_error")
 
-    oms = OMS(risk_manager=risk, executor=_NoStateExecutor(), portfolio=_empty_portfolio())
+    oms = OMS(risk_manager=risk, executor=_NoStateExecutor(), portfolio=_empty_portfolio(), exchange="bybit")
     order = oms.submit(_sg(OrderSide.BUY))
 
     assert order is not None

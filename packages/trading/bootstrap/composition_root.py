@@ -51,6 +51,7 @@ from shared.contracts.boundaries import (
     ExecutionGuardPort,
     FeatureSource,
     FreshnessPort,
+    MarketDataViewPort,
 )
 from shared.contracts.stream_identity import (
     StreamIdentityCatalog,
@@ -463,6 +464,7 @@ class TradingCompositionRoot:
         *,
         min_confidence: Optional[float] = None,
         exchange_config: Optional["ExchangeConfig"] = None,
+        market_data_view: Optional[MarketDataViewPort] = None,
     ) -> TradingRuntime:
         """Ensambla TradingEngine + TradeTracker para live trading.
 
@@ -537,10 +539,12 @@ class TradingCompositionRoot:
             risk_manager=risk_manager,
             executor=executor,
             portfolio=self._portfolio,
+            exchange=self._trading.exchange,
             guard=self._guard,
             on_fill=build_fill_sync(tracker, self._portfolio),
             on_reject=None,
             freshness_enforcement=freshness_enforcement,
+            market_data_view=market_data_view,
         )
 
         engine = TradingEngine(
@@ -601,6 +605,7 @@ class TradingCompositionRoot:
             risk_manager=risk_manager,
             executor=executor,
             portfolio=self._portfolio,
+            exchange=self._trading.exchange,
             guard=self._guard,
             on_fill=build_fill_sync(tracker, self._portfolio),
             on_reject=None,

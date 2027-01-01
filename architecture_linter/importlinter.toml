@@ -1082,3 +1082,57 @@ forbidden_modules = [
     "market_data.infrastructure.kafka.book_builder_consumer",
 ]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+# BC-60 (ADR-0063, issue #367): trading depende del contrato ExecutionGuardPort,
+# no de la implementación concreta en ocm.runtime. El wiring vive en el
+# CompositionRoot, fuera del source de este contrato.
+name = "BC-60: trading does not import ocm.runtime (use ExecutionGuardPort — ADR-0063)"
+type = "forbidden"
+source_modules = ["trading"]
+forbidden_modules = ["ocm.runtime"]
+allow_indirect_imports = true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# TIER — Desacoplamiento de mensajería (auditoría hydra/redpanda 2027-01-01)
+# ─────────────────────────────────────────────────────────────────────────────
+
+[[tool.importlinter.contracts]]
+# BC-61: Domain y Application de TODOS los bounded contexts son libres de
+# clientes de mensajería. La mensajería (Redpanda vía protocolo Kafka) vive
+# exclusivamente en adapters/outbound e infrastructure (capa legítima); las
+# capas internas dependen de Ports/Protocols (shared.contracts.boundaries,
+# market_data.ports.outbound.kafka_producer/kafka_consumer — puro typing).
+#
+# Cobertura complementaria (no redundante):
+#   · Domain/Application ↛ hydra/omegaconf  → BC-51 (ya existente).
+#   · ports ↛ clientes de mensajería        → BC-04/BC-58 (ports solo dependen
+#     de domain, por capas un cliente externo ya violaría el contrato).
+#   · application ↛ infrastructure/adapters → BC-05/BC-07/BC-59 (orden de capas).
+# BC-61 cierra el hueco específico: ningún contrato vetaba aiokafka/
+# confluent_kafka/kafka en domain/application (BC-09 no los incluía en su
+# lista y trading/portfolio no tenían equivalente).
+#
+# allow_indirect_imports = true: mismo patrón que BC-51/BC-35 — el contrato
+# evalúa imports DIRECTOS; las cadenas transitivas legítimas (composición
+# externa → composition root → adaptador) son wiring, no violación. La
+# separación indirecta la garantizan los contratos de orden de capas.
+# Verificado al crearlo (2027-01-01): 0 imports directos de clientes de
+# mensajería en domain/application — pasa limpio sin ignore_imports.
+# Guard AST positivo+negativo: tests/architecture/test_no_messaging_clients_in_core.py.
+name = "BC-61: domain/application are messaging-client-free (aiokafka/confluent_kafka/kafka forbidden)"
+type = "forbidden"
+source_modules = [
+    "market_data.domain",
+    "market_data.application",
+    "trading.domain",
+    "trading.application",
+    "portfolio.services",
+    "app.use_cases",
+]
+forbidden_modules = [
+    "aiokafka",
+    "confluent_kafka",
+    "kafka",
+]
+allow_indirect_imports = true

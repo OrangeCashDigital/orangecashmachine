@@ -82,6 +82,7 @@ def _new_oms() -> tuple[RiskManager, OMS]:
         risk_manager=risk,
         executor=_AcceptingExecutor(),
         portfolio=portfolio,
+        exchange="bybit",
         on_fill=build_fill_sync(tracker, portfolio),
     )
     return risk, oms

@@ -88,8 +88,11 @@ def test_golden_arch007_duplicates() -> None:
     rules = build_rules(enabled={"ARCH-007"}, allow=cfg.allow)
     (res,) = LinterEngine(ctx).run(rules)
 
-    if res.status == Status.FAIL:
-        pytest.skip("ARCH-007 pendiente: ver issue #111")
+    # Golden: GOLDEN_EXPECTED["ARCH-007"] = PASS. Un FAIL aquí es una regresión
+    # que DEBE fallar el golden. Antes este test hacía pytest.skip silencioso
+    # ("ARCH-007 pendiente: ver issue #111"), enmascarando la regresión y
+    # contradiciendo al propio GOLDEN_EXPECTED del módulo. Remediation cerrada.
+    assert res.status == Status.PASS, f"ARCH-007 regresionó a {res.status.value} — revisar duplicados/homónimos"
 
     # Post-remediación: los duplicados no deben reportarse
     symbols = {f.symbol for f in res.findings}

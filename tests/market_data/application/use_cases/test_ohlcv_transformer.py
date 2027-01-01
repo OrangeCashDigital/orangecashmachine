@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """Characterization tests for OHLCVTransformer (native Polars contract)."""
 
+import inspect
 from datetime import datetime, timezone
 
 import polars as pl
 import pytest
 from market_data.application.use_cases.ohlcv_transformer import OHLCVTransformer
+from market_data.ports.outbound.transformer import OHLCVTransformerPort
 
 TS = 1_732_560_000_000
 
@@ -127,3 +129,21 @@ def test_output_columns_are_ohlcv_plus_quality_flag() -> None:
     assert result.columns == [*OHLCVTransformer.REQUIRED_COLUMNS, "quality_flag"]
     assert result["quality_flag"].dtype == pl.Utf8
     assert result["quality_flag"].to_list() == ["clean"]
+
+
+def test_implementation_satisfies_ohlcv_transformer_port() -> None:
+    """Contrato de puerto (DIP): la implementación satisface OHLCVTransformerPort.
+
+    `ohlcv_fetcher` (adapter inbound) anota el transformer por el puerto, no por
+    la clase concreta. Este test fija la superficie estructural del contrato —
+    método `transform`, parámetros y defaults — para que la deriva
+    puerto↔implementación sea una regresión detectada, no un bug en runtime.
+    """
+    # runtime_checkable: la clase satisface el puerto estructuralmente.
+    assert isinstance(OHLCVTransformer, OHLCVTransformerPort)
+
+    port_sig = inspect.signature(OHLCVTransformerPort.transform)
+    impl_sig = inspect.signature(OHLCVTransformer.transform)
+    port_params = {n: p.default for n, p in port_sig.parameters.items() if n != "self"}
+    impl_params = {n: p.default for n, p in impl_sig.parameters.items() if n != "cls"}
+    assert port_params == impl_params

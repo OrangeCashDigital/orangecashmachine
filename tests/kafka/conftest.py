@@ -290,6 +290,6 @@ def _skip_if_kafka_down():
     pytest.skip(msg)
 
 
-@pytest.fixture(scope="session")
-def kafka_broker() -> str:
-    return BROKER
+# Fixture `kafka_broker` ELIMINADA (auditoría 2027-01-01): cero consumidores
+# (grep global en tests/), no citada en tests/kafka/CONTRACT.md, no autouse.
+# El SSOT del broker es la constante `BROKER` de este módulo.

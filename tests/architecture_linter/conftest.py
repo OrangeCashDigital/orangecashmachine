@@ -38,7 +38,8 @@ def make_repo(tmp_path: Path):
     return _make_repo
 
 
-@pytest.fixture
-def repo_root() -> Path:
-    """Raíz del repo OCM real (para golden tests)."""
-    return Path(__file__).resolve().parents[2]
+# Fixture `repo_root` ELIMINADA (reingeniería 2027-01-01): cero consumidores —
+# ningún test de tests/architecture_linter/ la pide como parámetro (los golden
+# tests resuelven REPO_ROOT a nivel de módulo). Las apariciones del nombre en
+# otros directorios corresponden a la FUNCIÓN shared.utils.repo.repo_root(),
+# símbolo distinto (verificado por escaneo de fixtures sin consumidores).

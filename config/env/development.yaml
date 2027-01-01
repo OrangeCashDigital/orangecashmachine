@@ -6,7 +6,7 @@
 #
 # SafeOps: dry_run viene de base.yaml (true por defecto).
 # Para escribir en Iceberg en dev, pasar explícitamente por CLI:
-#   uv run python main.py safety.dry_run=false
+#   uv run ocm safety.dry_run=false
 # Esto hace el riesgo visible e intencional, nunca silencioso.
 # ==============================================================================
 

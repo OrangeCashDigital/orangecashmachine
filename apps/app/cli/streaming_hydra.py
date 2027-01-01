@@ -295,6 +295,7 @@ async def _run_streaming(
 
 
 def main(argv: list[str] | None = None) -> int:
+    from ocm.runtime.environment_validator import EnvironmentValidator
     from ocm.runtime.run_config import RunConfig
 
     args = _build_parser().parse_args(argv)
@@ -304,6 +305,7 @@ def main(argv: list[str] | None = None) -> int:
     config = _load_config(args.env, run_id=run_cfg.run_id)
     if config is None:
         return 1
+    EnvironmentValidator().check(config, run_cfg)
 
     feeds = config.feeds.feeds
     entry = feeds.get(args.exchange)

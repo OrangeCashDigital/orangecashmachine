@@ -119,8 +119,13 @@ KAFKA_CONSUMER_HEARTBEAT_MS: str = "KAFKA_CONSUMER_HEARTBEAT_MS"
 """Intervalo de heartbeat del consumer en ms. Default: 10000"""
 
 KAFKA_AUTO_OFFSET_RESET: str = "KAFKA_AUTO_OFFSET_RESET"
-KAFKA_REQUEST_TIMEOUT_MS: str = "KAFKA_REQUEST_TIMEOUT_MS"
 """earliest (replay desde inicio) | latest (solo nuevos). Default: earliest"""
+
+KAFKA_REQUEST_TIMEOUT_MS: str = "KAFKA_REQUEST_TIMEOUT_MS"
+"""Timeout de requests Kafka en milisegundos. Default: ver config/base.yaml"""
+
+OCM_TEST_KAFKA_CLUSTER_ID: str = "OCM_TEST_KAFKA_CLUSTER_ID"
+"""Identidad esperada del cluster Kafka de tests E2E (broker_identity)."""
 
 # =============================================================================
 # Valores permitidos y helpers
@@ -178,6 +183,7 @@ _ENV_VAR_NAMES: frozenset[str] = frozenset(
         KAFKA_CONSUMER_HEARTBEAT_MS,
         KAFKA_AUTO_OFFSET_RESET,
         KAFKA_REQUEST_TIMEOUT_MS,
+        OCM_TEST_KAFKA_CLUSTER_ID,
     }
 )
 

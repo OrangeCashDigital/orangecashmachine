@@ -207,6 +207,7 @@ class ExchangeConfig(StrictBaseModel):
     api_password: SecretStr = SecretStr("")
 
     markets: MarketsConfig = Field(default_factory=MarketsConfig)
+    authorized_for_production: bool = Field(default=False, description="Explicit authorization for production trading")
     resilience: ResilienceConfig = Field(default_factory=ResilienceConfig)
 
     @model_validator(mode="after")

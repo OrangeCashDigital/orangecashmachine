@@ -71,6 +71,7 @@ class KafkaProducerAdapter(KafkaAdapterBase):
         self._producer = None
         self._started = False
         self._close_flush_timeout = 10.0
+        self._cluster_id = os.environ.get("KAFKA_CLUSTER_ID", "production")
         self._log = logger.bind(
             component="KafkaProducerAdapter",
             broker=bootstrap_servers,
@@ -212,7 +213,7 @@ class KafkaProducerAdapter(KafkaAdapterBase):
             if "request_id" not in final_headers:
                 final_headers["request_id"] = request_id()
 
-            standard_headers = self._build_headers(cluster_id=os.environ.get("KAFKA_CLUSTER_ID", "production"))
+            standard_headers = self._build_headers(cluster_id=self._cluster_id)
             custom_headers = normalize_headers(final_headers)
             kafka_headers = standard_headers + custom_headers
             await self._producer.send_and_wait(

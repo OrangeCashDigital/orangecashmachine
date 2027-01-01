@@ -16,7 +16,7 @@ siempre desde `tests/kafka/conftest.py`.
   `docker-compose.yml` como `EXTERNAL://localhost:${KAFKA_HOST_PORT:-9093}`).
 - El listener INTERNAL (`kafka:9092`) **no resuelve desde el host** — solo desde
   contenedores Docker.
-- Requiere el broker local levantado: `docker compose up -d` (kafka + zookeeper).
+- Requiere el broker local levantado: `docker compose up -d` (Redpanda).
 
 ### Nota de puerto (F-029/B-45, 2026-08-09)
 

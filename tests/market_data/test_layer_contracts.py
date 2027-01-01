@@ -20,26 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-def _all_imports_in(path: Path) -> list[tuple[Path, str]]:
-    """Retorna (archivo, módulo_importado) para todos los .py de un directorio."""
-    result: list[tuple[Path, str]] = []
-    if not path.exists():
-        return result
-    for f in path.rglob("*.py"):
-        if "test_" in f.name and f.parent.name.startswith("test_"):
-            continue
-        try:
-            tree = ast.parse(f.read_text())
-        except SyntaxError:
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                for alias in node.names:
-                    result.append((f, alias.name))
-            elif isinstance(node, ast.ImportFrom):
-                if node.module:
-                    result.append((f, node.module))
-    return result
+# Helper `_all_imports_in` ELIMINADO (reingeniería 2027-01-01): cero llamadas
+# en este fichero (verificado por grep; la copia con el mismo nombre en
+# tests/architecture/test_kafka_contracts.py es un módulo independiente y su
+# único consumidor real). El guard F-022 usa `_scan_imports_from_path`.
 
 
 def test_no_twin_import_via_packages_prefix() -> None:

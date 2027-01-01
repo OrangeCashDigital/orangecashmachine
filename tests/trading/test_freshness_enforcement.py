@@ -136,6 +136,7 @@ def _oms(enforcement: FreshnessEnforcement | None, executor: _RecordingExecutor 
         risk_manager=RiskManager(config=RiskConfig(), balance_port=FakeBalancePort()),
         executor=executor if executor is not None else _RecordingExecutor(),
         portfolio=_portfolio(),
+        exchange="bybit",
         freshness_enforcement=enforcement,
     )
 

@@ -64,6 +64,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
 from market_data.ports.outbound.book_builder import (
@@ -429,6 +430,7 @@ class BookBuilder:
         return sbids, sasks
 
     @staticmethod
+    @lru_cache(maxsize=4096)
     def _fmt(value: Decimal) -> str:
         """Serializa Decimal a str fijo (no científico) para el wire (D-7c)."""
         return format(value, "f")

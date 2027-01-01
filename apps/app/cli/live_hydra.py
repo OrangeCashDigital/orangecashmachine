@@ -164,12 +164,16 @@ def main(argv: list[str] | None = None) -> int:
 
     from ocm.config.hydra_loader import load_appconfig_standalone
     from ocm.config.loader.exceptions import ConfigurationError, ConfigValidationError
+    from ocm.runtime.environment_validator import EnvironmentValidator
+    from ocm.runtime.run_config import RunConfig
 
+    run_cfg = RunConfig.from_env(explicit_env=cli_args.env)
     try:
-        config = load_appconfig_standalone(env=cli_args.env)
+        config = load_appconfig_standalone(env=run_cfg.env, run_id=run_cfg.run_id)
     except (ConfigurationError, ConfigValidationError) as exc:
         logger.opt(exception=True).critical("config_load_failed | {}", exc)
         return 1
+    EnvironmentValidator().check(config, run_cfg)
 
     trading_cfg, risk_cfg, params = assemble_cli_config(
         config,

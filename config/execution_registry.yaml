@@ -133,7 +133,7 @@ modes:
 
   - name: SERVICE (Market Data)
     estado: ACTIVO
-    entrypoints: [EP-006]
+    entrypoints: [EP-001, EP-006]
 
 discrepancias:
   - id: DISP-D5-01
