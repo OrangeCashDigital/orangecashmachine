@@ -15,17 +15,19 @@ Principios: SSOT · DRY · R-01..R-04 · SafeOps
 
 from __future__ import annotations
 
+# =============================================================================
+# Configuración — SSOT del harness
+# =============================================================================
+import os
+import socket
 import time
 import uuid
 from typing import List
 
+import pytest
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 
-# =============================================================================
-# Configuración — SSOT del harness
-# =============================================================================
-
-BROKER: str = "localhost:9093"
+BROKER: str = os.environ.get("KAFKA_BOOTSTRAP_SERVERS", "localhost:9093")
 """Listener EXTERNAL del broker. El INTERNAL (kafka:9092) no resuelve desde host."""
 
 _DRAIN_TIMEOUT_S: float = 30.0
@@ -267,3 +269,27 @@ __all__ = [
     "_drain",
     "drain_until_ids_found",
 ]
+
+
+def _kafka_reachable(addr: str) -> bool:
+    host, _, port = addr.partition(":")
+    try:
+        with socket.create_connection((host or "localhost", int(port or "9092")), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _skip_if_kafka_down():
+    if _kafka_reachable(BROKER):
+        return
+    msg = f"Kafka no disponible en {BROKER} (override: KAFKA_BOOTSTRAP_SERVERS=host:port)"
+    if os.environ.get("CI"):
+        pytest.fail(msg)
+    pytest.skip(msg)
+
+
+@pytest.fixture(scope="session")
+def kafka_broker() -> str:
+    return BROKER

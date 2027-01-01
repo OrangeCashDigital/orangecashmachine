@@ -144,7 +144,7 @@ class QualityPipelineConsumer(BaseConsumer):
         report = checker.check(df, symbol=event.batch.symbol)
 
         # --- Lineage record ---
-        run_id = event.batch.run_id or self._tracker.new_run_id()
+        run_id = event.run_id or event.batch.run_id or self._tracker.new_run_id()
         status = LineageStatus.SUCCESS if report.is_clean else LineageStatus.PARTIAL
 
         quality_score = getattr(report, "score", None)
