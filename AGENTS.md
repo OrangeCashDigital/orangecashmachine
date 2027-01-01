@@ -361,7 +361,7 @@ El agente no corre `gh pr merge` en ningún caso.
 
 Complementa R-GIT-5 (que ya establece `--admin` como human-only).
 
-- Si `gh pr merge --admin` devuelve un error de branch protection, verifica:
+- Si `gh pr merge --admin` devuelve un error de branch protection, pide al humano que verifique (`gh api` está bloqueado):
   `gh api repos/<owner>/<repo>/branches/main/protection --jq '.enforce_admins.enabled'`
 - Si `true`: `--admin` **NO funcionará nunca**. Los checks requeridos deben
   pasar por CI. DETIENE y reporta al humano. No insistas, no sortees con
@@ -380,19 +380,13 @@ Un bloqueo real requiere, obligatoriamente, los tres elementos:
   2) exit code numérico
   3) stderr literal (no parafraseado)
 
-Sin esos tres elementos, NO existe bloqueo y NO se aplica "DETIENE y
-reporta". En su lugar aplican las reglas globales de
-~/.config/opencode/AGENTS.md:
-  - Prohibido narrar en futuro ("procederé", "implementaré").
-  - Prohibido entregar "informes intermedios" o "estado: IN_PROGRESS".
-  - Si el agente está ejecutando una tarea, CONTINÚA hasta terminarla
-    o hasta encontrar un bloqueo real con los tres elementos arriba.
-  - "Gate before reporting done" se cumple ejecutando los comandos y
-    pegando su output literal; NO es una excusa para detenerse antes.
+Sin esos tres elementos, no se declara un bloqueo real. El agente debe continuar con la tarea cuando no exista un bloqueo verificable. Prohibido narrar en futuro y entregar informes intermedios.
+
+Las instrucciones del repositorio deben ser autosuficientes y no depender de archivos globales específicos de una máquina.
 
 Los gates de seguridad legítimos siguen vigentes:
   - Hooks que modifican archivos: DETIENE y reporta (correcto).
-  - push / commit --amend: requieren confirmación humana (correcto).
+  - push: requiere confirmación humana; commit --amend: bloqueado (correcto).
   - BLOCKED real con error literal: DETIENE y reporta (correcto).
 
 La prohibición de narrar en futuro y de entregar reportes intermedios
