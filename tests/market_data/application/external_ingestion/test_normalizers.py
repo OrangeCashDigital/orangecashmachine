@@ -45,6 +45,28 @@ class TestCoinglass:
         with pytest.raises(ValueError):
             normalize("coinglass", "nope", [], fetched_at_ms=1)
 
+    @pytest.mark.parametrize("bad_symbol", [None, "", "   "])
+    def test_invalid_symbol_is_rejected(self, bad_symbol):
+        payload = [{"symbol": bad_symbol, "fundingRate": 0.0001, "updateTime": 1}]
+        with pytest.raises(ValueError, match="symbol inválido"):
+            normalize("coinglass", "funding_rate", payload, fetched_at_ms=1)
+
+    @pytest.mark.parametrize("bad_value", [None, True])
+    def test_invalid_funding_value_type_is_rejected(self, bad_value):
+        payload = [{"symbol": "BTC-USDT-PERP", "fundingRate": bad_value, "updateTime": 1}]
+        with pytest.raises(TypeError, match="fundingRate"):
+            normalize("coinglass", "funding_rate", payload, fetched_at_ms=1)
+
+    @pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), "", "abc"])
+    def test_invalid_funding_value_is_rejected(self, bad_value):
+        payload = [{"symbol": "BTC-USDT-PERP", "fundingRate": bad_value, "updateTime": 1}]
+        with pytest.raises(ValueError, match="fundingRate"):
+            normalize("coinglass", "funding_rate", payload, fetched_at_ms=1)
+
+    def test_invalid_row_type_is_rejected(self):
+        with pytest.raises(TypeError, match="Mapping"):
+            normalize("coinglass", "funding_rate", ["not-a-mapping"], fetched_at_ms=1)
+
 
 class TestCoinmarketcap:
     def test_global_metrics_become_scalar_events(self):
@@ -109,3 +131,8 @@ class TestCoerceTimestamp:
             coerce_timestamp_ms(True)
         with pytest.raises(TypeError):
             coerce_timestamp_ms("abc")
+
+    @pytest.mark.parametrize("value", [float("nan"), float("inf"), 1700000000000.5])
+    def test_rejects_non_finite_or_fractional_float(self, value):
+        with pytest.raises(TypeError):
+            coerce_timestamp_ms(value)
