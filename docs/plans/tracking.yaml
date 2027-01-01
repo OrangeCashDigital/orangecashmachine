@@ -3941,6 +3941,113 @@ hallazgos:
     cierre:
       estado: PENDIENTE
       referencia: null
+- id: adr-0064
+  title: "Estimación de riesgo de cartera mediante covarianza y validación cuantitativa"
+  adr: docs/adr/ADR-0064-covariance-portfolio-risk.md
+  status: proposed
+  owner: portfolio
+  depends_on: [adr-0006, adr-0008, adr-0011, adr-0024]
+  phases:
+    - id: A
+      name: "Contratos y datos"
+      status: pending
+      acceptance:
+        - "Contrato de lectura de retornos definido y versionado"
+        - "Snapshots Iceberg identificables por dataset"
+        - "Tests de calidad y alineación temporal en CI"
+    - id: B
+      name: "Investigación"
+      status: pending
+      acceptance:
+        - "Notebooks reproducibles con provenance completa"
+        - "Validación walk-forward ejecutada"
+        - "Comparación de ventanas y estimadores documentada"
+    - id: C
+      name: "Portfolio"
+      status: pending
+      acceptance:
+        - "Estimador de covarianza con tests matemáticos"
+        - "Integración con RebalanceService"
+        - "Escenarios multi-activo validados"
+    - id: D
+      name: "Trazabilidad"
+      status: pending
+      acceptance:
+        - "Señales referencian artifact_id y model_version"
+        - "TradeRecord persiste provenance"
+    - id: E
+      name: "PAPER"
+      status: pending
+      gate: human
+      acceptance:
+        - "Estabilidad medida en paper"
+        - "Informe de desviación y comportamiento"
+    - id: F
+      name: "LIVE"
+      status: blocked
+      gate: human
+      depends_on: [adr-0016]
+      acceptance:
+        - "Gate humano independiente aprobado"
+        - "Controles ADR-0016 verificados"
+  fase: F5
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+  fase: F5
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+
+- id: adr-0065
+  title: "Simulación Monte Carlo en batch para riesgo de cola en Portfolio"
+  adr: docs/adr/ADR-0065-monte-carlo-portfolio-risk.md
+  extends: [adr-0064]
+  status: proposed
+  owner: portfolio
+  depends_on: [adr-0064]
+  phases:
+    - id: A
+      name: "Diseño del motor Monte Carlo"
+      status: pending
+      acceptance:
+        - "Contrato MonteCarloEngine con seed configurable"
+        - "Test de reproducibilidad bit-a-bit con semilla fija"
+    - id: B
+      name: "Implementación en Portfolio"
+      status: pending
+      acceptance:
+        - "10.000 caminos / 252 días ejecutables en batch"
+        - "Salida con P5, P50, P95 y P(below initial capital)"
+        - "Integración con RebalanceService para dimensionamiento"
+    - id: C
+      name: "Reportes y trazabilidad"
+      status: pending
+      acceptance:
+        - "Artefactos versionados vía metrics_report.py"
+        - "TradeRecord persiste mc_run_id, mc_seed y percentiles"
+    - id: D
+      name: "PAPER"
+      status: pending
+      gate: human
+      acceptance:
+        - "Estabilidad del dimensionamiento medida en paper"
+    - id: E
+      name: "LIVE"
+      status: blocked
+      gate: human
+      depends_on: [adr-0016]
+      acceptance:
+        - "Gate humano independiente aprobado"
+        - "Controles ADR-0016 verificados"
+  fase: F5
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
+  fase: F5
+  prioridad: MEDIA
+  estado: PENDIENTE
+  estado_auditoria: NO_CONFIRMADO
 mediciones_f0:
   fecha: '2026-08-06'
   commit: eaca97a
