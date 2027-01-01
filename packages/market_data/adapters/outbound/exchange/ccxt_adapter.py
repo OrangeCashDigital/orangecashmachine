@@ -79,7 +79,7 @@ _INIT_RETRIES = 3
 _BACKOFF_BASE = 2.0
 _LOAD_MARKETS_TIMEOUT = 30.0
 _DEFAULT_EXCHANGE = "binance"
-_MARKETS_CACHE_TTL = 60.0  # segundos — reutilizar markets en reconnect
+_MARKETS_CACHE_TTL = 3600.0  # segundos — reutilizar markets en reconnect
 
 # Cache global de markets compartida entre instancias del mismo exchange.
 # Clave: "{exchange_id}:{default_type}" — cada combinación tiene su propio snapshot.
