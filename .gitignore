@@ -121,3 +121,4 @@ logs/*.log.gz
 docs/*.pdf
 audit_issues.json
 .issues/
+.sisyphus/
