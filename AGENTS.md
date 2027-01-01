@@ -46,7 +46,7 @@ Clean/Hexagonal with bounded contexts and 51 import-linter contracts (BC-NN; bas
     uv run ruff format . --check      # format check
     uv run mypy .                     # type check (excludes tests/, .venv/)
     uv run bandit -r apps ocm packages shared infrastructure   # security audit
-    uv run ocm --cfg job              # validate/print Hydra config (no main.py at root)
+    OCM_VALIDATE_ONLY=true uv run python -m app.cli.main  # validate config
     uv run python -m architecture_linter --root .  # Architecture Governance Linter (AST, stdlib-only)
     uv run python -m architecture_linter --root . --json  # salida JSON para CI (exit 1 si hay FAIL/PARTIAL)
     uv run pytest tests/architecture_linter/ -q        # tests del linter (por regla + golden contra OCM real)
@@ -159,13 +159,13 @@ infrastructure are hybrid during migration. Key facts:
 
 ## Git workflow
 
-- Branch: solo main.
+- Base branch: `main`. Work on short-lived branches and merge by PR (R-GIT-2).
 - Conventional Commits: `feat(...)`, `fix(...)`, `chore(...)`, `refactor(...)`.
 - Atomic commits: one logical change per commit.
 - Never commit: `.coverage`, `.venv`, `.pytest_cache`, `uv.lock` changes without real dep change.
 - Never `git push --force` on main.
 - Run before push (domain logic changes):
-  `uv run ruff check . && uv run lint-imports --config architecture_linter/importlinter.toml && uv run pytest tests/ -q`
+  `uv run ruff check .`, then `uv run lint-imports --config architecture_linter/importlinter.toml`, then `uv run pytest tests/ -q` (one command at a time).
 
 ## Tool ownership
 
@@ -220,11 +220,13 @@ Si una fuente de menor autoridad contradice una de mayor autoridad, prevalece la
 Before modifying code under packages/, apps/, shared/, config/ or policies/, load the `ocm-context-bootstrap` skill and build a Context Pack. Not required for typos, formatting or docs-only edits.
 The skill is procedural and never authority; ADR-0054 is accepted as documentation except MD-A4, which stays PROPOSED (docs/architecture/decisions/ADR-0054-persistent-engineering-context-decisions.md).
 
+For order execution, positions, risk or reconciliation, also load the `ocm-execution` skill (procedural, never authority).
+
 ## Agent rules (OpenCode / OmO)
 
 - Agent git policy (SSOT: `opencode.json`; a guardrail, not a guarantee): agents never `add`, `commit` or `push`; `switch` and `pull --ff-only` ask. The human commits, pushes and merges.
 - Never read or print `.env` or secrets. Never run `uv run ocm --cfg job` (it prints secrets).
-- Gate before reporting done: `uv run ruff check . && uv run lint-imports --config architecture_linter/importlinter.toml && uv run pytest tests/ -x -q`.
+- Gate before reporting done, one command at a time: `uv run ruff check .`, `uv run lint-imports --config architecture_linter/importlinter.toml`, `uv run pytest tests/ -x -q`.
 - Do not run `/init-deep` or create nested AGENTS.md files.
 - No new pandas outside `adapters/` and `infrastructure/`; domain stays framework-agnostic.
 
@@ -413,22 +415,10 @@ Frases inválidas como cierre cuando hay tests rojos:
   - "Work Completed" (si HEAD tiene fallos introducidos por el cambio)
   - "Riesgo residual: tests rotos" (si el cambio los rompió)
 
-### D. Uso seguro de git stash para comparar versiones
+### D. Comparar con HEAD^
 
-Cuando uses `git stash` para probar HEAD^ vs HEAD:
-
-- `git stash push -m "temp"` → SOLO tracked modificados.
-- NUNCA `git stash push --include-untracked` si hay untracked
-  valiosos (archivos nuevos, stubs en progreso, tests creados).
-- Verificar `git status --porcelain` ANTES y DESPUÉS del `stash pop`
-  para confirmar que no se perdió nada.
-- Al hacer checkout para probar HEAD^, usar archivos explícitos
-  (`git checkout HEAD^ -- <archivos>`), NUNCA `git checkout HEAD^ .`
-  que revertiría todo.
-- Al invocar pytest tras el checkout, tener en cuenta que tests
-  AÑADIDOS en HEAD no existirán en HEAD^. Excluirlos del comando o
-  usar `--ignore=<archivo>` según el caso; "no tests ran" es señal
-  de este problema, no de un fallo real.
+El agente no usa `git stash` ni `git checkout`. Para ver la versión anterior de un archivo:
+`git show HEAD^:<archivo>`. Si hace falta ejecutarla, pedirlo al humano.
 
 ### E. Compaction summary como contrato verificable
 
@@ -438,7 +428,7 @@ de continuar desde ese estado:
     # Verificar cada afirmación antes de actuar sobre ella
     grep -rn "tabla_o_clase_que_el_resumen_afirma" packages/ shared/
     git log --oneline -3 -- <archivo_que_el_resumen_afirma_modificado>
-    git show <commit_hash_citado> --stat 2>/dev/null || echo "commit no existe"
+    git show <commit_hash_citado> --stat
 
 Si el resumen dice "commit c7bf346" y ese commit trata de OTRA cosa,
 el resumen está fabricado. Tratarlo como hipótesis, no como estado.
@@ -450,7 +440,7 @@ Este repo usa git worktrees en `~/trading/ocm-*` + el principal en
 git/pytest, verificar el directorio actual:
 
     pwd
-    git rev-parse --show-toplevel 2>/dev/null || echo "NO es repo git"
+    git rev-parse --show-toplevel
 
 Si `pwd` es `~/trading` (padre) y no `~/trading/orangecashmachine`,
 todos los comandos git fallan con "no es un repositorio git" y pytest

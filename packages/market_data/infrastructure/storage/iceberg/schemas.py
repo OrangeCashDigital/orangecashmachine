@@ -5,7 +5,7 @@ market_data/storage/iceberg/schemas.py
 
 Schemas Iceberg para todas las capas del medallón — SSOT.
 
-  BRONZE_SCHEMA      → bronze.ohlcv       (IDs 1–11)
+  BRONZE_SCHEMA      → bronze.ohlcv       (IDs 1–12)
   SILVER_SCHEMA      → silver.ohlcv       (IDs 1–10)
   GOLD_SCHEMA        → gold.features      (IDs 1–19)
   TRADES_SCHEMA      → silver.trades      (IDs 101–110)
@@ -52,6 +52,7 @@ _OHLCV_BASE_FIELDS = [
 BRONZE_SCHEMA: Schema = Schema(
     *_OHLCV_BASE_FIELDS,
     NestedField(11, "ingestion_ts", TimestamptzType(), required=False),
+    NestedField(12, "run_id", StringType(), required=False),
 )
 
 # Silver: schema canónico — mínimo, máxima compatibilidad hacia arriba.

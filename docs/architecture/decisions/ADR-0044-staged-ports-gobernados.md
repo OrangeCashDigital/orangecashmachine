@@ -218,6 +218,8 @@ registry   → gobernanza staged (sección staged_ports)
   §3.4). La entrada correspondiente queda **registrada** en `policies/registry.yaml`
   (sección `staged_ports`).
 
+- **RENOVACIÓN (2026-12-30):** MarketDataViewPort renovado hasta `2027-03-31` por decisión humana; B-MD-004 (Fase 2) sigue pendiente. Sin cambios en `adr`, `owner` ni `target_phase`.
+
 ## Justificación técnica
 
 - **Preserva la intención de ARCH-006**: la regla sigue siendo "no huérfanos"; el

@@ -88,3 +88,19 @@ async def test_kafka_publisher_producer_is_owned_and_released(monkeypatch: pytes
     await factory.release()
 
     assert producer.close_calls == 1
+
+
+def test_resolve_adapter_kwargs_maps_ccxt_credentials() -> None:
+    request = SimpleNamespace(
+        exchange="kucoin",
+        market_type="spot",
+        resilience=None,
+        credentials={"apiKey": "k", "secret": "s", "password": "p", "enableRateLimit": False},
+    )
+
+    cfg = _factory()._resolve_adapter_kwargs(request)["config"]
+
+    assert cfg.api_key.get_secret_value() == "k"
+    assert cfg.api_secret.get_secret_value() == "s"
+    assert cfg.api_password.get_secret_value() == "p"
+    assert cfg.enableRateLimit is False
