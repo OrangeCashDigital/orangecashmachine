@@ -82,6 +82,14 @@ class PortfolioService:
         self._exchange = exchange
         self._log = logger.bind(component="PortfolioService", exchange=exchange)
 
+    def get_position(self, symbol: str) -> Optional[PositionSnapshot]:
+        """Implementación de PositionViewPort."""
+        return next((p for p in self._store.all() if p.symbol == symbol), None)
+
+    def list_positions(self) -> list[PositionSnapshot]:
+        """Implementación de PositionViewPort."""
+        return self._store.all()
+
     # ------------------------------------------------------------------
     # Mutación — llamar desde callbacks OMS
     # ------------------------------------------------------------------
